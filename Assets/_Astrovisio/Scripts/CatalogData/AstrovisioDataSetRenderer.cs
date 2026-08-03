@@ -395,7 +395,10 @@ namespace CatalogData
         [ContextMenu("UpdateMappingColumns")]
         public bool UpdateMappingColumns()
         {
-            bool logErrors = false;
+            // Kept on: every early return below leaves the X/Y/Z buffers unbound, so the
+            // dataset renders as nothing. Silencing these made that indistinguishable
+            // from empty data.
+            bool logErrors = true;
             // Set the color map buffer if we're not using a uniform color
             if (!DataMapping.UniformColor)
             {

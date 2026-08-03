@@ -36,6 +36,8 @@ namespace Astrovisio
             _delayMs = Mathf.Max(0, delayMs);
         }
 
+        public bool HasPending => _pending != null;
+
         public void Run(Action action)
         {
             _pending = action;
@@ -45,8 +47,44 @@ namespace Astrovisio
 
             // Pianifica sul main thread tra _delayMs ms
             _scheduled = _owner.schedule
-                .Execute(() => { _pending?.Invoke(); })
+                .Execute(Invoke)
                 .StartingIn(_delayMs);
+        }
+
+        /// <summary>
+        /// Runs the pending action right away instead of waiting out the delay.
+        /// </summary>
+        /// <remarks>
+        /// Call this at commit points - leaving the screen, starting an operation that
+        /// depends on the change having been sent - so the debounce never delays work
+        /// that is about to read the result. Does nothing when nothing is pending.
+        /// </remarks>
+        public void Flush()
+        {
+            if (_pending == null)
+            {
+                return;
+            }
+
+            _scheduled?.Pause();
+            _scheduled = null;
+            Invoke();
+        }
+
+        public void Cancel()
+        {
+            _pending = null;
+            _scheduled?.Pause();
+            _scheduled = null;
+        }
+
+        private void Invoke()
+        {
+            // Cleared before invoking so Flush is idempotent and a queued action cannot
+            // run twice.
+            Action action = _pending;
+            _pending = null;
+            action?.Invoke();
         }
     }
 }

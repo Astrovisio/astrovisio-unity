@@ -51,7 +51,11 @@ namespace Astrovisio
 
         // === Local ===
         private File currentFile;
-        private float _nextAllowedUpdate;
+        // Coalesces the bursts of changes a single interaction produces (assigning an
+        // axis clears it on the previous holder, toggling a row clears its three axes)
+        // into one PUT, while still guaranteeing the last state reaches the server.
+        private const int FileUpdateDebounceMs = 120;
+        private UIDebouncer _fileUpdateDebouncer;
         private ProjectFilesController projectFilesController;
         private readonly Dictionary<Axis, ParamRowController> selectedAxis = new();
         private readonly List<ParamRowController> paramControllers = new();
@@ -70,6 +74,8 @@ namespace Astrovisio
             UIManager = uiManager;
             Root = root;
             Project = project;
+
+            _fileUpdateDebouncer = new UIDebouncer(Root, FileUpdateDebounceMs);
 
             ProjectManager.ProjectUpdated += OnProjectUpdated;
             ProjectManager.FileProcessed += OnFileProcessed;
@@ -158,6 +164,9 @@ namespace Astrovisio
 
         public void Dispose()
         {
+            // Any change still sitting in the debounce would be lost otherwise.
+            _fileUpdateDebouncer.Flush();
+
             projectFilesController.Dispose();
             ProjectManager.ProjectUpdated -= OnProjectUpdated;
             ProjectManager.FileProcessed -= OnFileProcessed;
@@ -172,8 +181,24 @@ namespace Astrovisio
             }
             // Debug.Log("Is current clicked file processed? " + currentFile.Processed);
 
+            // GetProject returns null on any API failure, and this method is async
+            // void: an unchecked dereference here surfaces as an unhandled
+            // NullReferenceException instead of a handled error.
             Project project = await ProjectManager.GetProject(Project.Id);
-            currentFile = project.GetFile(fileState.file.Id);
+            if (project == null)
+            {
+                Debug.LogWarning($"[ProjectViewController] Could not reload project {Project.Id}; keeping the current file.");
+                return;
+            }
+
+            File file = project.GetFile(fileState.file.Id);
+            if (file == null)
+            {
+                Debug.LogWarning($"[ProjectViewController] File {fileState.file.Id} is no longer part of project {Project.Id}.");
+                return;
+            }
+
+            currentFile = file;
             fileState.file = currentFile;
 
             // foreach (Variable variable in currentFile.Variables)
@@ -389,20 +414,31 @@ namespace Astrovisio
 
         private void UpdateFile()
         {
-            if (Time.unscaledTime < _nextAllowedUpdate)
+            if (currentFile == null)
             {
                 return;
             }
 
-            _nextAllowedUpdate = Time.unscaledTime + 0.05f; // 50ms
+            // Debug.Log("UpdateFile -> " + currentFile.Order);
+            // Marked here rather than in the debounced action: the UI must reflect the
+            // file as stale immediately, even though the PUT is coalesced.
+            currentFile.Processed = false;
 
-            if (currentFile != null)
-            {
-                // Debug.Log("UpdateFile -> " + currentFile.Order);
-                currentFile.Processed = false;
-                _ = ProjectManager.UpdateFile(Project.Id, currentFile);
-            }
+            int projectId = Project.Id;
+            File fileToUpdate = currentFile;
 
+            // Debounced, not throttled. The previous version returned early when two
+            // changes landed within 50 ms, so the second one was dropped and the server
+            // kept a state the UI no longer showed.
+            _fileUpdateDebouncer.Run(() => _ = ProjectManager.UpdateFile(projectId, fileToUpdate));
+        }
+
+        /// <summary>
+        /// Sends any pending file update immediately instead of waiting for the debounce.
+        /// </summary>
+        public void FlushPendingFileUpdate()
+        {
+            _fileUpdateDebouncer.Flush();
         }
 
         private void InitFileContainer()

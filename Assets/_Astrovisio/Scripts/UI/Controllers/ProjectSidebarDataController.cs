@@ -43,7 +43,6 @@ namespace Astrovisio
         private DropdownField downsamplingDropdown;
         private Label processedPointsLabel;
         private Button processDataButton;
-        private int chipLabelCounter;
         private bool isReadyToProcessData;
         private Dictionary<string, VisualElement> paramRowVisualElement = new();
         private File currentFile;
@@ -224,17 +223,18 @@ namespace Astrovisio
                 return;
             }
 
-            // 1) Count the active parameters
-            chipLabelCounter = currentFile.Variables
-                .Count(p => p.XAxis || p.YAxis || p.ZAxis);
-
-            // 2) Check which axes have been selected
+            // 1) Check which axes have been assigned
             bool xAxis = currentFile.Variables.Any(p => p.XAxis);
             bool yAxis = currentFile.Variables.Any(p => p.YAxis);
             bool zAxis = currentFile.Variables.Any(p => p.ZAxis);
 
-            // 3) If at least 3 parameters are active → OK, otherwise show warning
-            if (chipLabelCounter >= 3)
+            // 2) Count how many distinct axes have been assigned
+            int axesCount = (xAxis ? 1 : 0) + (yAxis ? 1 : 0) + (zAxis ? 1 : 0);
+
+            // 3) Processing needs all three axes. Counting flagged variables instead
+            // is not equivalent: three variables sharing one axis would pass the check
+            // and then produce a dataset with no Y or Z column at all.
+            if (axesCount == 3)
             {
                 isReadyToProcessData = true;
                 UpdateProcessDataButton();
@@ -243,9 +243,6 @@ namespace Astrovisio
             }
             isReadyToProcessData = false;
             UpdateProcessDataButton();
-
-            // 4) Count how many distinct axes have been selected
-            int axesCount = (xAxis ? 1 : 0) + (yAxis ? 1 : 0) + (zAxis ? 1 : 0);
 
             // 5) Determine the warning message
             switch (axesCount)

@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Astrovisio
@@ -151,6 +152,13 @@ namespace Astrovisio
             // Debug.Log("YAxisName: " + YAxisName);
             // Debug.Log("ZAxisName: " + ZAxisName);
 
+            // Started at -1 so an axis that cannot be resolved stays invalid. Leaving
+            // them at 0 silently pointed all three axes at the first column, which
+            // renders a diagonal line and reports no error at all.
+            XAxisIndex = -1;
+            YAxisIndex = -1;
+            ZAxisIndex = -1;
+
             for (int i = 0; i < DataPack.Columns.Length; i++)
             {
                 if (DataPack.Columns[i] == XAxisName)
@@ -169,6 +177,21 @@ namespace Astrovisio
             // Debug.Log("XAxisIndex: " + XAxisIndex);
             // Debug.Log("YAxisIndex: " + YAxisIndex);
             // Debug.Log("ZAxisIndex: " + ZAxisIndex);
+
+            List<string> unresolved = new List<string>();
+            if (XAxisIndex < 0) unresolved.Add($"X ('{XAxisName}')");
+            if (YAxisIndex < 0) unresolved.Add($"Y ('{YAxisName}')");
+            if (ZAxisIndex < 0) unresolved.Add($"Z ('{ZAxisName}')");
+
+            if (unresolved.Count > 0)
+            {
+                // The server only exports variables flagged as selected, so an axis on
+                // an unselected variable never reaches the dataset.
+                throw new InvalidOperationException(
+                    $"Axes not present in the processed data: {string.Join(", ", unresolved)}. "
+                    + $"Available columns: {string.Join(", ", DataPack.Columns)}. "
+                    + "Make sure each axis variable is selected, then process the file again.");
+            }
         }
 
 
@@ -229,58 +252,12 @@ namespace Astrovisio
             float maxExtent = Mathf.Max(extents.x, extents.y, extents.z);
             float scale = cubeDim / Mathf.Max(maxExtent, 1e-6f);
 
-            string xAxisName = "";
-            string yAxisName = "";
-            string zAxisName = "";
-            if (Project != null)
-                foreach (Variable variable in File.Variables)
-                {
-                    // Debug.Log($"Parametro: {paramName}");
-                    // Debug.Log($"Valore: {param.XAxis}");
-
-                    if (variable.XAxis)
-                    {
-                        xAxisName = variable.Name;
-                    }
-                    else if (variable.YAxis)
-                    {
-                        yAxisName = variable.Name;
-                    }
-                    else if (variable.ZAxis)
-                    {
-                        zAxisName = variable.Name;
-                    }
-                }
-            // Debug.Log("xAxisName: " + xAxisName);
-            // Debug.Log("yAxisName: " + yAxisName);
-            // Debug.Log("zAxisName: " + zAxisName);
-
-            int xAxis = 0;
-            int yAxis = 0;
-            int zAxis = 0;
-            for (int i = 0; i < DataPack.Columns.Length; i++)
-            {
-                if (DataPack.Columns[i] == xAxisName)
-                {
-                    xAxis = i;
-                }
-                else if (DataPack.Columns[i] == yAxisName)
-                {
-                    yAxis = i;
-                }
-                else if (DataPack.Columns[i] == zAxisName)
-                {
-                    zAxis = i;
-                }
-            }
-            // Debug.Log("xAxis: " + xAxis);
-            // Debug.Log("yAxis: " + yAxis);
-            // Debug.Log("zAxis: " + zAxis);
-
-
-            float[] xs = DataPack.Column(xAxis);
-            float[] ys = DataPack.Column(yAxis);
-            float[] zs = DataPack.Column(zAxis);
+            // Reuses the indices InitAxis already resolved and validated. Resolving them
+            // again here duplicated the lookup and, on a miss, silently fell back to
+            // column 0 for that axis.
+            float[] xs = DataPack.Column(XAxisIndex);
+            float[] ys = DataPack.Column(YAxisIndex);
+            float[] zs = DataPack.Column(ZAxisIndex);
 
             for (int i = 0; i < PointCount; i++)
             {

@@ -408,6 +408,16 @@ namespace Astrovisio
 					return;
 				}
 
+				// Checked before notifying anyone: a dataset missing an axis column
+				// renders as nothing, and the subscribers downstream have no way to
+				// report why.
+				if (!ValidateAxisColumns(projectId, fileId, dataPack, out string axisError))
+				{
+					Debug.LogError($"[ProjectManager] {axisError}");
+					ApiError?.Invoke(axisError);
+					return;
+				}
+
 				if (saveProjectCSV)
 				{
 					SaveProjectCSV(dataPack);
@@ -889,6 +899,60 @@ namespace Astrovisio
 			}
 
 			return createdProject;
+		}
+
+		/// <summary>
+		/// Verifies the processed dataset actually contains the three axis columns.
+		/// </summary>
+		/// <remarks>
+		/// The server only exports variables flagged as selected, so an axis assigned to
+		/// an unselected variable is missing from the payload. Without this check the
+		/// renderer silently draws nothing.
+		/// </remarks>
+		private bool ValidateAxisColumns(int projectId, int fileId, DataPack dataPack, out string error)
+		{
+			error = null;
+
+			File file = GetLocalFile(projectId, fileId);
+			if (file?.Variables == null)
+			{
+				return true;
+			}
+
+			List<string> problems = new List<string>();
+			List<string> axisNames = new List<string>();
+
+			foreach ((Axis axis, string label) in new[] { (Axis.X, "X"), (Axis.Y, "Y"), (Axis.Z, "Z") })
+			{
+				Variable variable = file.GetAxisVariable(axis);
+				if (variable == null)
+				{
+					problems.Add($"no variable assigned to axis {label}");
+					continue;
+				}
+
+				axisNames.Add(variable.Name);
+
+				if (dataPack.IndexOfColumn(variable.Name) < 0)
+				{
+					problems.Add($"axis {label} is '{variable.Name}', which is not in the processed data (is it selected?)");
+				}
+			}
+
+			// Three axes on the same variable collapse every point onto one line, and the
+			// columns all exist, so nothing above would catch it.
+			if (axisNames.Count == 3 && axisNames.Distinct().Count() < 3)
+			{
+				problems.Add($"axes must use three different variables, got: {string.Join(", ", axisNames)}");
+			}
+
+			if (problems.Count == 0)
+			{
+				return true;
+			}
+
+			error = $"Cannot render '{file.Name}': {string.Join("; ", problems)}.";
+			return false;
 		}
 
 		private void SaveProjectCSV(DataPack dataPack)
