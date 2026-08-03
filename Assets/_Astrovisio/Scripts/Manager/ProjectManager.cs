@@ -53,6 +53,10 @@ namespace Astrovisio
 		public event Action<Project, File, DataPack> FileProcessed;
 		public event Action<string> ApiError;
 
+		// === Processing job polling ===
+		private const int PollIntervalMs = 1000;
+		private const int MaxPollFailures = 10;
+
 		// === Local ===
 		private List<Project> projectList = new();
 		private List<Project> openedProjectList = new();
@@ -332,9 +336,11 @@ namespace Astrovisio
 				try
 				{
 					float progress = 0f;
+					int consecutiveFailures = 0;
+
 					while (progress < 1.0f)
 					{
-						await Task.Delay(1000);
+						await Task.Delay(PollIntervalMs);
 
 						JobStatusResponse statusResponse = await apiManager.GetJobProgress(jobID.Value, error =>
 						{
@@ -344,7 +350,33 @@ namespace Astrovisio
 						if (statusResponse == null)
 						{
 							Debug.LogWarning("Null statusResponse"); // Err
+
+							// Without a bound this loop spins forever when the server is
+							// gone or the job vanished.
+							if (++consecutiveFailures >= MaxPollFailures)
+							{
+								Debug.LogError($"[ProjectManager] Job {jobID} unreachable after {MaxPollFailures} attempts. Aborting.");
+								ApiError?.Invoke("Lost contact with the processing job.");
+								uiManager.SetLoadingView(false);
+								return;
+							}
 							continue;
+						}
+
+						consecutiveFailures = 0;
+
+						// The server sets progress to 1.0 on failure too, so the status
+						// has to be checked or we would go on to fetch a result that
+						// does not exist.
+						if (statusResponse.Status == "error")
+						{
+							string detail = string.IsNullOrEmpty(statusResponse.Error)
+								? "Processing failed on the server."
+								: statusResponse.Error;
+							Debug.LogError($"[ProjectManager] Job {jobID} failed: {detail}");
+							ApiError?.Invoke(detail);
+							uiManager.SetLoadingView(false);
+							return;
 						}
 
 						progress = statusResponse.Progress;
@@ -358,6 +390,7 @@ namespace Astrovisio
 					Debug.LogError($"[ProjectManager] Process failed: {ex.Message}");
 					ApiError?.Invoke("Processing error: " + ex.Message);
 					uiManager.SetLoadingView(false);
+					return;
 				}
 
 
@@ -483,8 +516,8 @@ namespace Astrovisio
 			{
 				DataPack dataPack = await apiManager.GetProcessedFile(projectId, fileId);
 
-				int rows = dataPack?.Rows?.Length ?? 0;
-				int cols = dataPack?.Columns?.Length ?? 0;
+				int rows = dataPack?.RowCount ?? 0;
+				int cols = dataPack?.ColumnCount ?? 0;
 				// Debug.Log($"[GetProcessedFile] RECEIVED DataPack -> rows={rows}, cols={cols}");
 
 				Project project = GetLocalProject(projectId);
@@ -866,28 +899,36 @@ namespace Astrovisio
 				return;
 			}
 
-			StringBuilder sb = new StringBuilder();
+			string filePath = Path.Combine(Application.persistentDataPath, "project.csv");
+			var culture = System.Globalization.CultureInfo.InvariantCulture;
 
-			if (dataPack.Columns != null && dataPack.Columns.Length > 0)
+			// Written row by row rather than accumulated in a StringBuilder: a full
+			// dataset would otherwise become a multi-gigabyte string in memory.
+			using (var writer = new StreamWriter(filePath, false, Encoding.UTF8))
 			{
-				sb.AppendLine(string.Join(",", dataPack.Columns));
-			}
-
-			if (dataPack.Rows != null)
-			{
-				foreach (var row in dataPack.Rows)
+				if (dataPack.Columns != null && dataPack.Columns.Length > 0)
 				{
-					string[] values = new string[row.Length];
-					for (int i = 0; i < row.Length; i++)
+					writer.WriteLine(string.Join(",", dataPack.Columns));
+				}
+
+				if (dataPack.ColumnValues != null)
+				{
+					int columnCount = dataPack.ColumnCount;
+					for (int row = 0; row < dataPack.RowCount; row++)
 					{
-						values[i] = row[i].ToString(System.Globalization.CultureInfo.InvariantCulture);
+						for (int col = 0; col < columnCount; col++)
+						{
+							if (col > 0)
+							{
+								writer.Write(',');
+							}
+							writer.Write(dataPack.ColumnValues[col][row].ToString(culture));
+						}
+						writer.WriteLine();
 					}
-					sb.AppendLine(string.Join(",", values));
 				}
 			}
 
-			string filePath = Path.Combine(Application.persistentDataPath, "project.csv");
-			System.IO.File.WriteAllText(filePath, sb.ToString(), Encoding.UTF8);
 			Debug.Log("CSV saved in: " + filePath);
 		}
 

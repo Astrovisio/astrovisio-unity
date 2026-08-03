@@ -46,7 +46,15 @@ namespace Astrovisio
         public float ZMaxThreshold { private set; get; }
 
         // Utils
-        public float[][] TransposedData { private set; get; }
+        /// <summary>
+        /// Column-major view of the data, <c>[column][row]</c>.
+        /// </summary>
+        /// <remarks>
+        /// The DataPack is already stored this way, so this is the same arrays, not a
+        /// copy. It used to be transposed from row-major doubles on load, which cost a
+        /// full second copy of the dataset.
+        /// </remarks>
+        public float[][] TransposedData => DataPack.ColumnValues;
         public int PointCount { private set; get; }
         public Vector3 MinPoint { private set; get; }
         public Vector3 MaxPoint { private set; get; }
@@ -60,7 +68,7 @@ namespace Astrovisio
             File = file;
             if (File != null)
             {
-                File.ProcessedPoints = DataPack.Rows.Length;
+                File.ProcessedPoints = DataPack.RowCount;
             }
 
 
@@ -68,8 +76,6 @@ namespace Astrovisio
             InitMinMax();
             InitCenter();
             InitAxisThreshold();
-
-            TransposedData = Transpose(DataPack.Rows);
         }
 #nullable disable
 
@@ -168,34 +174,30 @@ namespace Astrovisio
 
         private void InitMinMax()
         {
-            if (DataPack.Rows == null || DataPack.Rows.Length == 0)
+            if (DataPack.ColumnValues == null || DataPack.RowCount == 0)
             {
                 throw new InvalidOperationException("No data rows available.");
             }
 
-            double[] firstRow = DataPack.Rows[0];
-            Vector3 first = new Vector3(
-                (float)firstRow[XAxisIndex],
-                (float)firstRow[YAxisIndex],
-                (float)firstRow[ZAxisIndex]
-            );
+            // One column at a time: sequential over each axis array rather than
+            // striding across rows.
+            float[] xs = DataPack.Column(XAxisIndex);
+            float[] ys = DataPack.Column(YAxisIndex);
+            float[] zs = DataPack.Column(ZAxisIndex);
 
-            MinPoint = first;
-            MaxPoint = first;
-            PointCount = 0;
+            Vector3 min = new Vector3(xs[0], ys[0], zs[0]);
+            Vector3 max = min;
 
-            foreach (double[] row in DataPack.Rows)
+            for (int i = 1; i < DataPack.RowCount; i++)
             {
-                Vector3 point = new Vector3(
-                    (float)row[XAxisIndex],
-                    (float)row[YAxisIndex],
-                    (float)row[ZAxisIndex]
-                );
-
-                MinPoint = Vector3.Min(MinPoint, point);
-                MaxPoint = Vector3.Max(MaxPoint, point);
-                PointCount++;
+                if (xs[i] < min.x) min.x = xs[i]; else if (xs[i] > max.x) max.x = xs[i];
+                if (ys[i] < min.y) min.y = ys[i]; else if (ys[i] > max.y) max.y = ys[i];
+                if (zs[i] < min.z) min.z = zs[i]; else if (zs[i] > max.z) max.z = zs[i];
             }
+
+            MinPoint = min;
+            MaxPoint = max;
+            PointCount = DataPack.RowCount;
 
             // Debug.Log(MinPoint);
             // Debug.Log(MaxPoint);
@@ -276,39 +278,17 @@ namespace Astrovisio
             // Debug.Log("zAxis: " + zAxis);
 
 
+            float[] xs = DataPack.Column(xAxis);
+            float[] ys = DataPack.Column(yAxis);
+            float[] zs = DataPack.Column(zAxis);
+
             for (int i = 0; i < PointCount; i++)
             {
-                float x = (float)DataPack.Rows[i][xAxis];
-                float y = (float)DataPack.Rows[i][yAxis];
-                float z = (float)DataPack.Rows[i][zAxis];
-
-                Vector3 p = new Vector3(x, y, z);
+                Vector3 p = new Vector3(xs[i], ys[i], zs[i]);
                 Vector3 centered = p - center;
                 scaled[i] = centered * scale;
             }
             return scaled;
-        }
-
-        private float[][] Transpose(double[][] matrix)
-        {
-            if (matrix == null || matrix.Length == 0)
-                return new float[0][];
-
-            int rowCount = matrix.Length;
-            int colCount = matrix[0].Length;
-
-            float[][] transposed = new float[colCount][];
-
-            for (int i = 0; i < colCount; i++)
-            {
-                transposed[i] = new float[rowCount];
-                for (int j = 0; j < rowCount; j++)
-                {
-                    transposed[i][j] = (float)matrix[j][i];
-                }
-            }
-
-            return transposed;
         }
 
     }

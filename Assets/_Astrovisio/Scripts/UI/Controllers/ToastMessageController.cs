@@ -25,6 +25,11 @@ namespace Astrovisio
 {
     public class ToastMessageController
     {
+        // A toast is a few lines of text. Anything longer is a bug upstream, and
+        // handing a huge string to the UITK text layout throws OutOfMemory before
+        // it ever gets a chance to be drawn.
+        private const int MaxMessageLength = 500;
+
         public VisualElement Root { get; }
 
         private VisualElement successToastMessage;
@@ -43,7 +48,7 @@ namespace Astrovisio
         {
             // Debug.Log($"SetToastSuccessMessage: {message}");
             Label successToastMessageLabel = successToastMessage.Q<Label>();
-            successToastMessageLabel.text = message;
+            successToastMessageLabel.text = Clamp(message);
             successToastMessage.AddToClassList("active");
             RemoveClassAfterDelay(successToastMessage, 4);
         }
@@ -52,9 +57,20 @@ namespace Astrovisio
         {
             // Debug.Log($"SetToastErrorMessage: {message}");
             Label errorToastMessageLabel = errorToastMessage.Q<Label>();
-            errorToastMessageLabel.text = message;
+            errorToastMessageLabel.text = Clamp(message);
             errorToastMessage.AddToClassList("active");
             RemoveClassAfterDelay(errorToastMessage, 4);
+        }
+
+        private static string Clamp(string message)
+        {
+            if (string.IsNullOrEmpty(message) || message.Length <= MaxMessageLength)
+            {
+                return message;
+            }
+
+            Debug.LogWarning($"[ToastMessageController] Truncated a {message.Length}-character message.");
+            return message.Substring(0, MaxMessageLength) + "...";
         }
 
         private async void RemoveClassAfterDelay(VisualElement element, int seconds)

@@ -24,7 +24,6 @@ using UnityEngine;
 using UnityEngine.Networking;
 using Newtonsoft.Json;
 using System.Text;
-using MessagePack;
 using System.IO;
 
 namespace Astrovisio
@@ -47,6 +46,18 @@ namespace Astrovisio
             }
         }
 
+        private const int MaxErrorBodyLength = 500;
+
+        /// <summary>
+        /// Whole-request budget for a processed-file download, in seconds.
+        /// </summary>
+        /// <remarks>
+        /// UnityWebRequest.timeout caps the entire request, body included, not just
+        /// the connect or idle phase. A multi-hundred-megabyte payload over a slow
+        /// volume needs minutes, so a small value here aborts every large download.
+        /// </remarks>
+        private const int DownloadTimeoutSeconds = 600;
+
         private async Task<UnityWebRequest> SendWebRequestAsync(UnityWebRequest request)
         {
             var operation = request.SendWebRequest();
@@ -55,6 +66,58 @@ namespace Astrovisio
                 await Task.Yield();
             }
             return request;
+        }
+
+        private static string DescribeError(UnityWebRequest request)
+        {
+            string detail = $"HTTP {request.responseCode}: {request.error}";
+            if (request.downloadedBytes > 0)
+            {
+                detail += $" (received {request.downloadedBytes} bytes)";
+            }
+            return detail;
+        }
+
+        /// <summary>
+        /// Returns the response body only when the server declared it as text, clamped
+        /// in length. Reading downloadHandler.text on a failed binary download decodes
+        /// the partially received MessagePack bytes as UTF-8, producing a string of
+        /// millions of characters that makes the UI text layout throw OutOfMemory.
+        /// </summary>
+        private static string SafeResponseText(UnityWebRequest request)
+        {
+            string contentType = request.GetResponseHeader("Content-Type");
+            bool isTextual = !string.IsNullOrEmpty(contentType)
+                && (contentType.StartsWith("text/") || contentType.Contains("json"));
+            if (!isTextual)
+            {
+                return null;
+            }
+
+            string body = request.downloadHandler?.text;
+            if (string.IsNullOrEmpty(body))
+            {
+                return null;
+            }
+
+            return body.Length <= MaxErrorBodyLength
+                ? body
+                : body.Substring(0, MaxErrorBodyLength) + "...";
+        }
+
+        private static void DeleteTempFile(string path)
+        {
+            try
+            {
+                if (System.IO.File.Exists(path))
+                {
+                    System.IO.File.Delete(path);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[APIManager] Could not delete temp file '{path}': {ex.Message}");
+            }
         }
 
         public async Task ReadProject(
@@ -304,38 +367,21 @@ namespace Astrovisio
                 using (UnityWebRequest request = UnityWebRequest.Get(url))
                 {
                     request.downloadHandler = new DownloadHandlerFile(tempFile);
-                    request.timeout = 30;
-                    request.SetRequestHeader("Accept", "application/x-msgpack");
+                    request.timeout = DownloadTimeoutSeconds;
 
                     await SendWebRequestAsync(request);
 
                     if (request.result != UnityWebRequest.Result.Success)
                     {
-                        throw new Exception(request.error);
+                        throw new Exception(DescribeError(request));
                     }
                 }
 
-                DataPack dataPack = await Task.Run(() =>
-                {
-                    byte[] raw = System.IO.File.ReadAllBytes(tempFile);
-                    return MessagePackSerializer.Deserialize<DataPack>(raw);
-                });
-
-                return dataPack;
+                return await Task.Run(() => DataPackReader.ReadFile(tempFile));
             }
             finally
             {
-                try
-                {
-                    if (System.IO.File.Exists(tempFile))
-                    {
-                        System.IO.File.Delete(tempFile);
-                    }
-                }
-                catch
-                {
-                    Debug.Log("Error trying delete temp file.");
-                }
+                DeleteTempFile(tempFile);
             }
         }
 
@@ -598,8 +644,8 @@ namespace Astrovisio
 
                 if (request.result != UnityWebRequest.Result.Success)
                 {
-                    Debug.LogError($"[APIManager] Error GET JobStatus: {request.error}"); // Err
-                    onError?.Invoke(request.downloadHandler.text);
+                    Debug.LogError($"[APIManager] Error GET JobStatus: {DescribeError(request)}"); // Err
+                    onError?.Invoke(SafeResponseText(request) ?? DescribeError(request));
                     return null;
                 }
 
@@ -633,44 +679,56 @@ namespace Astrovisio
 
             for (int attempt = 1; attempt <= maxRetries; attempt++)
             {
-                using (UnityWebRequest request = UnityWebRequest.Get(url))
+                string tempFile = Path.Combine(
+                    Path.GetTempPath(),
+                    $"jobresult_{jobID}_{Guid.NewGuid():N}.bin"
+                );
+
+                try
                 {
-                    request.downloadHandler = new DownloadHandlerBuffer();
-                    request.timeout = 10;
-
-                    await SendWebRequestAsync(request);
-
-                    // Debug.Log($"Attempt {attempt}");
-
-                    if (request.result == UnityWebRequest.Result.Success)
+                    using (UnityWebRequest request = UnityWebRequest.Get(url))
                     {
-                        try
+                        // Downloaded to disk rather than to a buffer: the payload is
+                        // hundreds of megabytes, and keeping it in memory on top of the
+                        // parsed DataPack doubles the peak.
+                        request.downloadHandler = new DownloadHandlerFile(tempFile);
+                        request.timeout = DownloadTimeoutSeconds;
+
+                        await SendWebRequestAsync(request);
+
+                        // Debug.Log($"Attempt {attempt}");
+
+                        if (request.result != UnityWebRequest.Result.Success)
                         {
-                            byte[] rawBytes = request.downloadHandler.data;
-                            DataPack processedData = MessagePackSerializer.Deserialize<DataPack>(rawBytes);
-                            // Debug.Log($"[APIManager] Received {processedData.Rows.Length} rows, {processedData.Columns.Length} columns.");
-                            return processedData;
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.LogError($"[APIManager] Deserialization failed: {ex.Message}");
-                            onError?.Invoke("Deserialization failed: " + ex.Message);
-                            return null;
+                            Debug.LogError($"[APIManager] Error GET (attempt {attempt}): {DescribeError(request)}");
+
+                            if (attempt == maxRetries)
+                            {
+                                onError?.Invoke(SafeResponseText(request) ?? DescribeError(request));
+                                return null;
+                            }
+
+                            await Task.Delay(retryDelayMs);
+                            continue;
                         }
                     }
-                    else
+
+                    try
                     {
-                        Debug.LogError($"[APIManager] Error GET (attempt {attempt}): {request.error}");
-                        Debug.LogError($"[APIManager] Error Text: {request.downloadHandler.text}");
-
-                        if (attempt == maxRetries)
-                        {
-                            onError?.Invoke(request.downloadHandler.text);
-                            return null;
-                        }
-
-                        await Task.Delay(retryDelayMs);
+                        DataPack processedData = await Task.Run(() => DataPackReader.ReadFile(tempFile));
+                        // Debug.Log($"[APIManager] Received {processedData.RowCount} rows, {processedData.ColumnCount} columns.");
+                        return processedData;
                     }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"[APIManager] Failed to read datapack: {ex.Message}");
+                        onError?.Invoke("Failed to read datapack: " + ex.Message);
+                        return null;
+                    }
+                }
+                finally
+                {
+                    DeleteTempFile(tempFile);
                 }
             }
 
