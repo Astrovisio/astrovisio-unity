@@ -112,7 +112,9 @@ namespace CatalogData
 
         public void SetCatalogData(DataContainer dataContainer, bool debug = false)
         {
-            ReleaseAllGpuResources();
+            // Full release, not just the GPU buffers: the previous dataset and its KD-tree
+            // would otherwise stay alive alongside the new ones for the whole load.
+            ReleaseData();
 
             this.dataContainer = dataContainer;
             string[] headers = dataContainer.DataPack.Columns;
@@ -688,8 +690,30 @@ namespace CatalogData
             }
         }
 
-        void OnDisable() => ReleaseAllGpuResources();
-        void OnDestroy() => ReleaseAllGpuResources();
+        /// <summary>
+        /// Releases the GPU resources and drops every reference to the dataset.
+        /// </summary>
+        /// <remarks>
+        /// CatalogDataSet aliases the DataPack columns rather than copying them, so
+        /// holding _dataSet keeps the whole dataset in managed memory. Releasing only the
+        /// GPU buffers left hundreds of megabytes per closed project on the heap.
+        /// </remarks>
+        public void ReleaseData()
+        {
+            ReleaseAllGpuResources();
+
+            _dataSet = null;
+            dataContainer = null;
+            _appliedColorMap = ColorMapEnum.None;
+
+            if (kdTreeComponent != null)
+            {
+                kdTreeComponent.ReleaseData();
+            }
+        }
+
+        void OnDisable() => ReleaseData();
+        void OnDestroy() => ReleaseData();
 
 
     }

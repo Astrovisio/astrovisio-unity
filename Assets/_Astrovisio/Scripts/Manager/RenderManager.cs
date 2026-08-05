@@ -117,11 +117,41 @@ namespace Astrovisio
         private void Start()
         {
             SettingsManager.Instance.OnSettingsAdd += OnSettingsAdd;
+            projectManager.ProjectClosed += OnProjectClosed;
+            projectManager.ProjectDeleted += OnProjectClosed;
         }
 
         private void OnDestroy()
         {
             SettingsManager.Instance.OnSettingsAdd -= OnSettingsAdd;
+            projectManager.ProjectClosed -= OnProjectClosed;
+            projectManager.ProjectDeleted -= OnProjectClosed;
+        }
+
+        /// <summary>
+        /// Tears down the renderer when the project it is showing goes away.
+        /// </summary>
+        /// <remarks>
+        /// ReelManager already drops its DataContainer cache for the closed project, so
+        /// without this the live renderer was the last root keeping that project's whole
+        /// dataset, and its KD-tree, in memory.
+        /// </remarks>
+        private void OnProjectClosed(Project project)
+        {
+            if (project == null || renderedProject == null || renderedProject.Id != project.Id)
+            {
+                return;
+            }
+
+            ClearDataContainer();
+            renderedProject = null;
+            renderedFile = null;
+
+            // Closing a project frees hundreds of megabytes at once. Collecting here, off
+            // any interactive path, is what makes the process footprint actually drop
+            // instead of waiting for the next incidental collection.
+            Resources.UnloadUnusedAssets();
+            GC.Collect();
         }
 
         private void OnSettingsAdd(ProjectFile projectFile)
@@ -383,6 +413,10 @@ namespace Astrovisio
         {
             if (DataRenderer != null)
             {
+                // Released before Destroy, which only runs at the end of the frame: the
+                // next dataset is loaded immediately after this call, so waiting for
+                // OnDestroy meant holding both at once.
+                DataRenderer.ReleaseData();
                 Destroy(DataRenderer.gameObject);
                 DataRenderer = null;
             }

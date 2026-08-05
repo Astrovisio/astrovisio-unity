@@ -220,7 +220,12 @@ namespace Astrovisio
             if (kDTreeComponent is not null)
             {
                 SelectionResult selectionResult = await kDTreeComponent.PerformSelection();
-                SetInspectorInfo(selectionResult.AggregatedValues);
+
+                // Null when no dataset is loaded, so there is nothing to inspect
+                if (selectionResult != null)
+                {
+                    SetInspectorInfo(selectionResult.AggregatedValues);
+                }
             }
         }
 
@@ -230,7 +235,9 @@ namespace Astrovisio
 
             DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
 
-            if (dataRenderer == null)
+            // The container is null once the rendered project is closed and its data
+            // released
+            if (dataRenderer == null || dataRenderer.GetDataContainer() == null)
             {
                 return;
             }

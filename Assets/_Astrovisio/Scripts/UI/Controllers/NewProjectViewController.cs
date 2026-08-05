@@ -47,6 +47,35 @@ namespace Astrovisio
         private VisualElement root;
         private NewProjectFilesController newProjectfilesController;
 
+        /// <summary>
+        /// Floor for <see cref="MaxTotalFileBytes"/>, also used when the platform does
+        /// not report how much memory it has.
+        /// </summary>
+        private const long MinimumTotalFileBytes = 5L * 1024 * 1024 * 1024;
+
+        /// <summary>
+        /// Cap on the combined size of the selected files, derived from the machine.
+        /// </summary>
+        /// <remarks>
+        /// Half the installed RAM. Bytes on disk are a loose proxy for what a dataset
+        /// actually costs once loaded, so this is a stop against the absurd rather than
+        /// a recommended working range: the same file can expand to very different point
+        /// counts, and the point count is what the memory cost follows.
+        ///
+        /// It replaces a hardcoded 5 GB that was identical on a 16 GB laptop and a
+        /// 128 GB workstation, which made it both too tight and too loose depending on
+        /// where the app ran.
+        /// </remarks>
+        private static long MaxTotalFileBytes
+        {
+            get
+            {
+                // Total physical RAM in MB; 0 on platforms that cannot report it.
+                long installedBytes = (long)SystemInfo.systemMemorySize * 1024L * 1024L;
+                return Math.Max(installedBytes / 2, MinimumTotalFileBytes);
+            }
+        }
+
         public NewProjectViewController(ProjectManager projectManager, UIManager uiManager)
         {
             ProjectManager = projectManager;
@@ -156,18 +185,27 @@ namespace Astrovisio
 
         private void UpdateFilesSizeLabel()
         {
+            long totalBytes = newProjectfilesController.GetTotalSizeBytes();
+            long limitBytes = MaxTotalFileBytes;
+            bool overLimit = totalBytes > limitBytes;
+
             filesSizeLabel.text = newProjectfilesController.GetFormattedTotalSize();
 
-            bool overLimit = IsSizeOverLimit();
+            // Without this the only feedback is a greyed-out Continue with no stated
+            // reason, and the limit now varies by machine so it cannot be guessed.
+            filesSizeLabel.tooltip =
+                $"Limit on this machine: {NewProjectFilesController.FormatFileSize(limitBytes)}";
 
             continueButton.SetEnabled(!overLimit);
             filesSizeLabel.EnableInClassList("over", overLimit);
-        }
 
-        private bool IsSizeOverLimit()
-        {
-            const long maxSize = 5L * 1024 * 1024 * 1024;
-            return newProjectfilesController.GetTotalSizeBytes() > maxSize;
+            if (overLimit)
+            {
+                Debug.LogWarning(
+                    $"[NewProjectViewController] Selected files total "
+                    + $"{NewProjectFilesController.FormatFileSize(totalBytes)}, over the "
+                    + $"{NewProjectFilesController.FormatFileSize(limitBytes)} limit for this machine.");
+            }
         }
 
         private async void OnContinueClickedHandler()

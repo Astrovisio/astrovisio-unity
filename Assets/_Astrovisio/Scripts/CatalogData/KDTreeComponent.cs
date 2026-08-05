@@ -242,6 +242,14 @@ public class KDTreeComponent : MonoBehaviour
 
     public async Task<SelectionResult> PerformSelection()
     {
+        // No dataset means no trees and no visibility array: ComputeSelection would
+        // dereference both. Reachable by pressing select before a project is opened,
+        // or after one is closed.
+        if (manager == null || data == null || visibilityArray == null)
+        {
+            return null;
+        }
+
         Vector3 positionAtAction = controllerTransform.position + Vector3.zero;
         // Quaternion rotationAtAction = controllerTransform.rotation * Quaternion.identity;
         areaSelectionResult = await ComputeSelection();
@@ -386,6 +394,28 @@ public class KDTreeComponent : MonoBehaviour
             initializationCts.Dispose();
             initializationCts = null;
         }
+    }
+
+    /// <summary>
+    /// Drops the trees and every array built from the dataset.
+    /// </summary>
+    /// <remarks>
+    /// The trees hold one node per point and <see cref="data"/> aliases the DataPack
+    /// columns, so keeping this component loaded after a project is closed kept the
+    /// whole dataset alive. Call this whenever the rendered dataset goes away.
+    /// </remarks>
+    public void ReleaseData()
+    {
+        CancelInitialization();
+
+        manager = null;
+        data = null;
+        visibilityArray = null;
+        mapping = null;
+        nearest = null;
+        areaSelectionResult = null;
+        running = false;
+        computingAreaSelection = false;
     }
 
     private void UpdateSelectionVisualizer()
@@ -922,8 +952,8 @@ public class KDTreeComponent : MonoBehaviour
 
         selectAction.action.performed -= OnSpacebarPressed;
 
-        // Abort any KDTree initialization in progress
-        CancelInitialization();
+        // Aborts any KDTree initialization in progress and drops the trees
+        ReleaseData();
     }
 
     private void OnDrawGizmosSelected()

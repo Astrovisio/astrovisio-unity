@@ -233,41 +233,6 @@ namespace Astrovisio
             Center = (MinPoint + MaxPoint) / 2f;
         }
 
-        // private Vector3 ToVector3(double[] row)
-        // {
-        //     if (row.Length < 3)
-        //     {
-        //         throw new ArgumentException("Each row must have at least 3 values (x, y, z).");
-        //     }
-
-        //     return new Vector3((float)row[0], (float)row[1], (float)row[2]);
-        // }
-
-        public Vector3[] GetProportionalScaledData(float cubeDim)
-        {
-            Vector3[] scaled = new Vector3[PointCount];
-            Vector3 center = Center;
-            Vector3 extents = MaxPoint - MinPoint;
-
-            float maxExtent = Mathf.Max(extents.x, extents.y, extents.z);
-            float scale = cubeDim / Mathf.Max(maxExtent, 1e-6f);
-
-            // Reuses the indices InitAxis already resolved and validated. Resolving them
-            // again here duplicated the lookup and, on a miss, silently fell back to
-            // column 0 for that axis.
-            float[] xs = DataPack.Column(XAxisIndex);
-            float[] ys = DataPack.Column(YAxisIndex);
-            float[] zs = DataPack.Column(ZAxisIndex);
-
-            for (int i = 0; i < PointCount; i++)
-            {
-                Vector3 p = new Vector3(xs[i], ys[i], zs[i]);
-                Vector3 centered = p - center;
-                scaled[i] = centered * scale;
-            }
-            return scaled;
-        }
-
     }
 
 }

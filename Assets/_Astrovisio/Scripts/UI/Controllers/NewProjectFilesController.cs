@@ -171,7 +171,7 @@ namespace Astrovisio
             onUpdateAction?.Invoke();
         }
 
-        private string FormatFileSize(long sizeInBytes)
+        public static string FormatFileSize(long sizeInBytes)
         {
             const long KB = 1024;
             const long MB = KB * 1024;

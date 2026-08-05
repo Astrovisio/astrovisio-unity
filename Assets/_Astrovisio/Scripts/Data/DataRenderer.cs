@@ -131,6 +131,23 @@ namespace Astrovisio
             axesCanvasHandler.SetAxesLabel(dataContainer.XAxisName, dataContainer.YAxisName, dataContainer.ZAxisName);
         }
 
+        /// <summary>
+        /// Drops the rendered dataset and everything derived from it.
+        /// </summary>
+        /// <remarks>
+        /// Destroy on this GameObject only runs at the end of the frame, so the caller
+        /// releases explicitly to avoid holding two datasets while the next one loads.
+        /// </remarks>
+        public void ReleaseData()
+        {
+            dataContainer = null;
+
+            if (astrovidioDataSetRenderer != null)
+            {
+                astrovidioDataSetRenderer.ReleaseData();
+            }
+        }
+
         public void SetAxisAstrovisio(Axis axis, string paramName, float thresholdMin, float thresholdMax, ScalingType scalingType)
         {
             if (astrovidioDataSetRenderer is not null)

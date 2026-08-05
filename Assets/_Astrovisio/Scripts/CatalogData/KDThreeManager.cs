@@ -20,7 +20,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using System.Threading.Tasks;
-using System.Linq;
 using System;
 using System.Threading;
 using System.Collections.Concurrent;
@@ -44,41 +43,70 @@ public class KDTreeManager
         BuildTrees();
     }
 
+    /// <summary>
+    /// Splits the points into the eight octants around the pivot, then builds one tree
+    /// per octant.
+    /// </summary>
+    /// <remarks>
+    /// Counts first, then fills exactly sized arrays. The buckets used to be
+    /// HashSet&lt;int&gt; each preallocated for the whole dataset, so eight sets reserved
+    /// eight times the space the split needs (~128 bytes per point) to hold one index
+    /// per point in total. Indices are unique by construction, so a set was never
+    /// needed either.
+    /// </remarks>
     private void BuildTrees()
     {
         int N = data[0].Length;
+        float[] xs = data[xyz[0]];
+        float[] ys = data[xyz[1]];
+        float[] zs = data[xyz[2]];
 
-        HashSet<int>[] buckets = new HashSet<int>[8];
-        for (int i = 0; i < 8; i++) buckets[i] = new HashSet<int>(N);
-
+        int[] counts = new int[8];
         for (int i = 0; i < N; i++)
         {
             // Check if the operation should be aboreted
             if ((i & 0x3FF) == 0)  // i % 1024 == 0, but faster
                 cancellationToken.ThrowIfCancellationRequested();
 
-            int idx = 0;
-            if (data[xyz[0]][i] < pivot.x) idx |= 1;
-            if (data[xyz[1]][i] < pivot.y) idx |= 2;
-            if (data[xyz[2]][i] < pivot.z) idx |= 4;
-            buckets[idx].Add(i);
+            counts[GetOctant(xs[i], ys[i], zs[i])]++;
+        }
+
+        int[][] buckets = new int[8][];
+        for (int octant = 0; octant < 8; octant++)
+        {
+            buckets[octant] = new int[counts[octant]];
+        }
+
+        int[] cursors = new int[8];
+        for (int i = 0; i < N; i++)
+        {
+            if ((i & 0x3FF) == 0)
+                cancellationToken.ThrowIfCancellationRequested();
+
+            int octant = GetOctant(xs[i], ys[i], zs[i]);
+            buckets[octant][cursors[octant]++] = i;
         }
 
         Parallel.For(0, 8, i =>
         {
-            int[] indices = buckets[i].ToArray();
-            buckets[i] = null;
-            trees[i] = new KDTree(data, indices, xyz, visibilityArray, cancellationToken);
+            trees[i] = new KDTree(data, buckets[i], xyz, visibilityArray, cancellationToken);
         });
-        buckets = null;
     }
 
     private int GetOctant(Vector3 point)
     {
+        return GetOctant(point.x, point.y, point.z);
+    }
+
+    /// <remarks>
+    /// Component overload so the per-point split does not build a Vector3 per point.
+    /// </remarks>
+    private int GetOctant(float x, float y, float z)
+    {
         int idx = 0;
-        if (point.x < pivot.x) idx |= 1;
-        if (point.y < pivot.y) idx |= 2;
-        if (point.z < pivot.z) idx |= 4;
+        if (x < pivot.x) idx |= 1;
+        if (y < pivot.y) idx |= 2;
+        if (z < pivot.z) idx |= 4;
         return idx;
     }
 
