@@ -35,6 +35,9 @@ namespace Astrovisio
         [SerializeField] private APIManager apiManager;
         [SerializeField] private ProjectManager projectManager;
 
+        [Header("Settings")]
+        [SerializeField] private bool logRequests;
+
         // === Events ===
         public event Action<ProjectFile> OnSettingsAdd;
 
@@ -99,9 +102,12 @@ namespace Astrovisio
                     // Debug.LogError(JsonConvert.SerializeObject(settings));
 
                     Settings updatedSettings = await UpdateSettings(project.Id, file.Id);
-                    Debug.LogError(JsonConvert.SerializeObject(updatedSettings));
 
-                    Debug.Log($"[SettingsManager] Settings cached for {new ProjectFile(project.Id, file.Id)} " + $"(var count: {settingsDictionary[new ProjectFile(project.Id, file.Id)]?.Variables?.Count ?? 0}).");
+                    if (logRequests)
+                    {
+                        Debug.Log(JsonConvert.SerializeObject(updatedSettings));
+                        Debug.Log($"[SettingsManager] Settings defaulted for {new ProjectFile(project.Id, file.Id)} " + $"(var count: {settings.Variables?.Count ?? 0}).");
+                    }
                 }
 
                 ProjectFile key = new ProjectFile(project.Id, file.Id);
@@ -138,7 +144,10 @@ namespace Astrovisio
                     // Settings updatedSettings = await UpdateSettings(project.Id, file.Id);
                     // Debug.LogError(JsonConvert.SerializeObject(updatedSettings));
 
-                    Debug.Log($"[SettingsManager] Settings cached for {new ProjectFile(project.Id, file.Id)} " + $"(var count: {settingsDictionary[new ProjectFile(project.Id, file.Id)]?.Variables?.Count ?? 0}).");
+                    if (logRequests)
+                    {
+                        Debug.Log($"[SettingsManager] Settings defaulted for {new ProjectFile(project.Id, file.Id)} " + $"(var count: {settings.Variables?.Count ?? 0}).");
+                    }
                 }
 
                 ProjectFile key = new ProjectFile(project.Id, file.Id);
@@ -666,7 +675,10 @@ namespace Astrovisio
                 Noise = settings.Noise
             };
 
-            Debug.Log(JsonConvert.SerializeObject(req));
+            if (logRequests)
+            {
+                Debug.Log(JsonConvert.SerializeObject(req));
+            }
 
             TaskCompletionSource<Settings> tcs = new TaskCompletionSource<Settings>();
 

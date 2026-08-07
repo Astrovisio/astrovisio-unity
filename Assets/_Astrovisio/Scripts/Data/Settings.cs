@@ -56,7 +56,14 @@ namespace Astrovisio
         {
             Noise = 0f;
 
-            variables.Clear();
+            if (variables == null)
+            {
+                variables = new List<Setting>();
+            }
+            else
+            {
+                variables.Clear();
+            }
 
             foreach (Variable variable in file.Variables)
             {

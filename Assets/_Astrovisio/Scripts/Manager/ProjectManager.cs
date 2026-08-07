@@ -310,6 +310,26 @@ namespace Astrovisio
 				error => ApiError?.Invoke(error));
 		}
 
+		/// <summary>
+		/// Submits a file for processing and returns as soon as the server hands back the job id.
+		/// The server creates the file render settings rows inside this same request, so a caller
+		/// that only wants to save render parameters still has to go through here. Unlike
+		/// <see cref="ProcessFile"/> this does not poll the job nor download the processed dataset.
+		/// </summary>
+		public async Task<int?> StartFileProcessing(int projectId, int fileId)
+		{
+			return await apiManager.ProcessFile(projectId, fileId, error => ApiError?.Invoke(error));
+		}
+
+		/// <summary>
+		/// Reads the status of a processing job. Returns null when the job cannot be reached,
+		/// leaving the retry policy to the caller.
+		/// </summary>
+		public async Task<JobStatusResponse> GetJobStatus(int jobId)
+		{
+			return await apiManager.GetJobProgress(jobId);
+		}
+
 		public async Task ProcessFile(int projectId, int fileId)
 		{
 			uiManager.SetLoadingBarProgress(0.0f, ProcessingStatusMessages.GetClientMessage("sending"));
