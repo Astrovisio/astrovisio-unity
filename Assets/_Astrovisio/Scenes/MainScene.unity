@@ -1493,12 +1493,26 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   projectManager: {fileID: 545608354}
-  removeUploadFileLimit: 0
   isAutoNextReelEnabled: 0
   interval: 1.5
   xParamName: x
   yParamName: y
   zParamName: z
+  colormapParamName: mass
+  colormapParamMin: 9000
+  colormapParamMax: 20000
+  colormap: 2
+  colormapScaling: 0
+  colormapInvert: 0
+  opacityParamName: vel-0
+  opacityParamMin: 0
+  opacityParamMax: 1
+  opacityScaling: 0
+  opacityInvert: 0
+  noise: 0
+  maxConcurrency: 6
+  waitForProcessing: 1
+  jobPollIntervalMs: 1000
 --- !u!1 &903638232
 GameObject:
   m_ObjectHideFlags: 0
@@ -2757,6 +2771,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   apiManager: {fileID: 1328975545}
   projectManager: {fileID: 545608354}
+  logRequests: 0
 --- !u!4 &1399382620
 Transform:
   m_ObjectHideFlags: 0
@@ -4206,6 +4221,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1d74a52074eeabb4e8c1d65702a53354, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+--- !u!20 &1924719374 stripped
+Camera:
+  m_CorrespondingSourceObject: {fileID: 7353215253890024331, guid: d8f7b5e6dd745d643ab627cdaf21bc32,
+    type: 3}
+  m_PrefabInstance: {fileID: 5061524304675062943}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1951313511
 GameObject:
   m_ObjectHideFlags: 0
@@ -4713,6 +4734,11 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 50350395075195834, guid: d8f7b5e6dd745d643ab627cdaf21bc32,
+        type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 99685157b02e4d446bbecb015645e5e8, type: 2}
     - target: {fileID: 108927652557265459, guid: d8f7b5e6dd745d643ab627cdaf21bc32,
         type: 3}
       propertyPath: m_Color.b
@@ -5598,12 +5624,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8152baecb9e471f4fb3eb5b74d52a8f4, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!20 &5061524304675062946 stripped
-Camera:
-  m_CorrespondingSourceObject: {fileID: 7353215253890024331, guid: d8f7b5e6dd745d643ab627cdaf21bc32,
-    type: 3}
-  m_PrefabInstance: {fileID: 5061524304675062943}
-  m_PrefabAsset: {fileID: 0}
 --- !u!114 &5061524304675062951 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 365629816261047350, guid: d8f7b5e6dd745d643ab627cdaf21bc32,
@@ -5714,7 +5734,7 @@ PrefabInstance:
         type: 3}
       propertyPath: xrOriginCamera
       value: 
-      objectReference: {fileID: 5061524304675062946}
+      objectReference: {fileID: 1924719374}
     - target: {fileID: 1251935156685586737, guid: 2e5cd8937d823aa4990c123a4eae1c23,
         type: 3}
       propertyPath: xrInputController
