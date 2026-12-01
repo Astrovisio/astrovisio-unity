@@ -350,6 +350,8 @@ namespace Astrovisio
             VisualElement editProjectView = root.Q<VisualElement>("EditProjectView");
             Label titleLabel = editProjectView.Q<Label>("TitleLabel");
             titleLabel.text = "Edit title and description";
+            // Edit and Duplicate share the same view and buttons: only one may listen.
+            duplicateProjectViewController.Dispose();
             editProjectViewController.SetProjectToEdit(project);
             editProjectView.AddToClassList("active");
         }
@@ -361,6 +363,8 @@ namespace Astrovisio
             VisualElement duplicateProjectView = root.Q<VisualElement>("EditProjectView");
             Label titleLabel = duplicateProjectView.Q<Label>("TitleLabel");
             titleLabel.text = "Duplicate project";
+            // Edit and Duplicate share the same view and buttons: only one may listen.
+            editProjectViewController.Dispose();
             duplicateProjectViewController.SetProjectToDuplicate(project);
             duplicateProjectView.AddToClassList("active");
             // Debug.Log("End SetDuplicateProject");

@@ -189,7 +189,7 @@ namespace Astrovisio
             }
         }
 
-        private int IndexOf(int fileId)
+        public int IndexOf(int fileId)
         {
             for (int i = 0; i < reelList.Count; i++)
             {

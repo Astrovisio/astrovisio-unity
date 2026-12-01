@@ -81,7 +81,8 @@ namespace Astrovisio
             processDataButton = dataSettingsContainer.Q<Button>("ProcessDataButton");
             processDataButton.clicked += OnProcessDataClicked;
 
-            currentFile = Project.Files is { Count: > 0 } list ? list[0] : null;
+            // Same first file as ProjectViewController, so both panels start on the same file.
+            currentFile = Project.Files?.OrderBy(f => f.Order).FirstOrDefault();
 
             InitWarningLabel();
             InitParamsScrollView();
@@ -168,13 +169,13 @@ namespace Astrovisio
         private void InitTotalPointsLabel()
         {
             processedPointsLabel = dataSettingsContainer.Q<VisualElement>("TotalContainer").Q<Label>("PointsNumberLabel");
-            processedPointsLabel.text = currentFile.TotalPoints.ToString();
+            processedPointsLabel.text = currentFile != null ? currentFile.TotalPoints.ToString() : "0";
         }
 
         private void InitProcessedPointsLabel()
         {
 
-            if (currentFile.Processed)
+            if (currentFile != null && currentFile.Processed)
             {
                 processedPointsLabel = dataSettingsContainer.Q<VisualElement>("ProcessedContainer").Q<Label>("PointsNumberLabel");
                 processedPointsLabel.text = currentFile.ProcessedPoints.ToString();
@@ -209,7 +210,6 @@ namespace Astrovisio
             else
             {
                 processDataButton.style.opacity = 0.5f;
-                ProjectSidebarController.SetNextStepButtons(false);
             }
         }
 
@@ -467,21 +467,25 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log(ReferenceEquals(Project, project));
-            currentFile = ProjectManager.GetLocalFile(Project.Id, file.Id);
-            // Debug.Log(ReferenceEquals(currentFile, file));
-
-            if (Project.Id == project.Id && currentFile.Id == file.Id)
+            // Another file of the project was saved: the one on screen did not change.
+            if (currentFile == null || currentFile.Id != file.Id)
             {
-                Debug.Log($"Project name: {Project.Name} - File name: {currentFile.Name} updated.");
-                UpdateParamsScrollView();
-                UpdateChipLabel();
+                return;
             }
 
+            currentFile = ProjectManager.GetLocalFile(Project.Id, file.Id) ?? currentFile;
+            UpdateParamsScrollView();
+            UpdateChipLabel();
         }
 
         private void OnFileProcessed(Project project, File file, DataPack pack)
         {
+            if (project == null || file == null || project.Id != Project.Id
+                || currentFile == null || currentFile.Id != file.Id)
+            {
+                return;
+            }
+
             InitProcessedPointsLabel();
         }
 

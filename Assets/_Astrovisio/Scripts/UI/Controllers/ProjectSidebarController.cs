@@ -94,12 +94,13 @@ namespace Astrovisio
             renderSettingsContainer = Root.Q<VisualElement>("RenderSettingsContainer");
             renderSettingsButton = renderSettingsContainer.Q<Button>("AccordionHeader");
             renderSettingsButton.clicked += OnRenderSettingsButtonClicked;
-            renderSettingsButton.SetEnabled(anyFileProcessed);
 
             // VR
             goToVRButton = Root.Q<Button>("GoToVRButton");
-            goToVRButton.SetEnabled(false);
             goToVRButton.clicked += OnGoToVRButtonClicked;
+
+            // Render and VR need at least one processed file (the reel holds only processed files).
+            SetNextStepButtons(anyFileProcessed);
 
             // Init
             projectSidebarDataController = new ProjectSidebarDataController(this, UIManager, ProjectManager, UIContextSO, Project, dataSettingsContainer);

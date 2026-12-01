@@ -69,9 +69,10 @@ namespace Astrovisio
 
         public void RemoveData(int fileId)
         {
+            int? current = CurrentFileId;
             if (reel.Remove(fileId))
             {
-                ClampCursor();
+                RestoreCursor(current);
             }
         }
 
@@ -81,6 +82,7 @@ namespace Astrovisio
         /// </summary>
         public void SyncReel()
         {
+            int? current = CurrentFileId;
             int[] ordered = (Project.Files ?? new List<File>())
                 .Where(f => f != null && f.Processed && reel.TryGet(f.Id, out _))
                 .OrderBy(f => f.Order)
@@ -98,7 +100,7 @@ namespace Astrovisio
                 }
             }
 
-            ClampCursor();
+            RestoreCursor(current);
         }
 
         /// <summary>Moves to the next dataset, wrapping around.</summary>
@@ -127,9 +129,15 @@ namespace Astrovisio
             return reel.GetAt(cursor).FileId;
         }
 
-        private void ClampCursor()
+        /// <summary>
+        /// Points the cursor back at the file the user was looking at, which other files
+        /// coming, going or moving would otherwise shift it off. When that file is gone, the
+        /// dataset now in its place becomes the current one.
+        /// </summary>
+        private void RestoreCursor(int? fileId)
         {
-            cursor = reel.Count == 0 ? 0 : Math.Clamp(cursor, 0, reel.Count - 1);
+            int index = fileId.HasValue ? reel.IndexOf(fileId.Value) : -1;
+            cursor = index >= 0 ? index : reel.Count == 0 ? 0 : Math.Clamp(cursor, 0, reel.Count - 1);
         }
 
         // ===== Render settings =====

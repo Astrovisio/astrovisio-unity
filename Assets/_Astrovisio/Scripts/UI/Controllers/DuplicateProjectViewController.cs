@@ -47,6 +47,7 @@ namespace Astrovisio
 
         public void SetProjectToDuplicate(Project project)
         {
+            Dispose(); // Opened twice without closing: subscribe only once.
             continueButton.clicked += OnContinueClicked;
             cancelButton.clicked += OnCancelClicked;
             projectToDuplicate = project;
@@ -70,7 +71,7 @@ namespace Astrovisio
             Dispose();
         }
 
-        private void Dispose()
+        public void Dispose()
         {
             continueButton.clicked -= OnContinueClicked;
             cancelButton.clicked -= OnCancelClicked;

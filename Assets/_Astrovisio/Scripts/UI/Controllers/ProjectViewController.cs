@@ -55,6 +55,7 @@ namespace Astrovisio
         private ProjectFilesController projectFilesController;
         private readonly Dictionary<Axis, ParamRowController> selectedAxis = new();
         private readonly List<ParamRowController> paramControllers = new();
+        private int scrollViewVersion;
 
         private enum ScrollViewOrderType { None, AZ, ZA }
         private ScrollViewOrderType scrollViewOrderType = ScrollViewOrderType.None;
@@ -252,7 +253,15 @@ namespace Astrovisio
 
 
             // Null when the server has no histograms: the rows are then drawn without them.
+            int version = ++scrollViewVersion;
             FileHistogram fileHistogram = await ProjectManager.GetHistogram(Project.Id, currentFile.Id);
+
+            // A newer InitScrollView started while this one was awaiting (fast file clicks):
+            // it owns the list now, adding rows here would duplicate them.
+            if (version != scrollViewVersion)
+            {
+                return;
+            }
 
             foreach (Variable variable in currentFile.Variables)
             {

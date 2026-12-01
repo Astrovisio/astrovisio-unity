@@ -703,6 +703,7 @@ namespace Astrovisio
 		private void AddProcessedData(int projectId, File file, DataPack dataPack)
 		{
 			Project project = Store.Get(projectId);
+			file.ProcessedPoints = dataPack.RowCount;
 
 			if (sessions.TryGetValue(projectId, out ProjectSession session))
 			{

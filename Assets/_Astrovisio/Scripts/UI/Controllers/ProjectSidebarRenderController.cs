@@ -111,7 +111,10 @@ namespace Astrovisio
                 RenderManager.Instance.RenderReelPrev(Project.Id);
                 UpdateCurrentFile();
                 UpdateSidebar();
-                SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                if (currentFile != null)
+                {
+                    SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                }
             };
 
             // NEXT
@@ -120,7 +123,10 @@ namespace Astrovisio
                 RenderManager.Instance.RenderReelNext(Project.Id);
                 UpdateCurrentFile();
                 UpdateSidebar();
-                SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                if (currentFile != null)
+                {
+                    SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                }
             };
 
 
@@ -232,6 +238,12 @@ namespace Astrovisio
                 return;
             }
             currentFile = Project.Files?.FirstOrDefault(f => f.Id == fileId.Value);
+            if (currentFile == null)
+            {
+                // The reel still points to a file the project no longer has.
+                settings = null;
+                return;
+            }
             SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out settings);
             // Debug.Log(settings);
             // Debug.LogError($"Updated current file: {currentFile != null}.");

@@ -108,16 +108,30 @@ namespace Astrovisio
             Variable.ThrMaxSel = Variable.ThrMaxSel ?? Variable.ThrMax;
             minInputField.RegisterValueChangedCallback(evt =>
             {
+                double previous = Variable.ThrMinSel ?? Variable.ThrMin;
                 Variable.ThrMinSel = evt.newValue;
                 UpdateWarningLabel(Threshold.Min);
+                if (minErrorLabel.style.visibility == Visibility.Visible)
+                {
+                    // Out of range or above max: show the warning, keep the last valid value.
+                    Variable.ThrMinSel = previous;
+                    return;
+                }
                 minMaxSlider.SetValueWithoutNotify(new Vector2((float)evt.newValue, minMaxSlider.value.y));
                 OnThresholdChanged?.Invoke(Threshold.Min, this);
                 Debug.Log($"[UI] {Variable.Name} → ThrMin aggiornato a {evt.newValue}");
             });
             maxInputField.RegisterValueChangedCallback(evt =>
             {
+                double previous = Variable.ThrMaxSel ?? Variable.ThrMax;
                 Variable.ThrMaxSel = evt.newValue;
                 UpdateWarningLabel(Threshold.Max);
+                if (maxErrorLabel.style.visibility == Visibility.Visible)
+                {
+                    // Out of range or below min: show the warning, keep the last valid value.
+                    Variable.ThrMaxSel = previous;
+                    return;
+                }
                 minMaxSlider.SetValueWithoutNotify(new Vector2(minMaxSlider.value.x, (float)evt.newValue));
                 OnThresholdChanged?.Invoke(Threshold.Max, this);
                 Debug.Log($"[UI] {Variable.Name} → ThrMax aggiornato a {evt.newValue}");
@@ -264,7 +278,8 @@ namespace Astrovisio
 
         public void SetSelected(bool value, bool silent = false)
         {
-            checkbox.value = value;
+            // Without notify: the checkbox callback would call SetSelected again, not silently.
+            checkbox?.SetValueWithoutNotify(value);
             Variable.Selected = value;
 
             if (rootButton != null)

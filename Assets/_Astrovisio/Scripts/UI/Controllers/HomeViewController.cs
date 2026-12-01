@@ -122,8 +122,8 @@ namespace Astrovisio
 
             projectList.Sort((p1, p2) =>
             {
-                DateTime p1DateTime = (DateTime)(p1.LastOpened ?? p1.Created);
-                DateTime p2DateTime = (DateTime)(p2.LastOpened ?? p2.Created);
+                DateTime p1DateTime = p1.LastOpened ?? p1.Created ?? DateTime.MinValue;
+                DateTime p2DateTime = p2.LastOpened ?? p2.Created ?? DateTime.MinValue;
                 return p2DateTime.CompareTo(p1DateTime);
             });
 
@@ -183,21 +183,24 @@ namespace Astrovisio
 
             // UnityEngine.Debug.Log(projectList.Count);
 
+            // Last activity = last opened, or created if never opened. Every project lands in
+            // exactly one group; one with no dates at all goes to the oldest group.
+            double DaysAgo(Project p)
+            {
+                DateTime? last = p.LastOpened ?? p.Created;
+                return last.HasValue ? (now - last.Value).TotalDays : double.MaxValue;
+            }
+
             List<Project> lastWeekProjectList = projectList
-                .Where(p => (p.LastOpened.HasValue && (now - p.LastOpened.Value).TotalDays <= 7) || (p.Created.HasValue && (now - p.Created.Value).TotalDays <= 7))
+                .Where(p => DaysAgo(p) <= 7)
                 .ToList();
 
             List<Project> lastMonthProjectList = projectList
-                .Where(p => p.LastOpened.HasValue)
-                .Where(p =>
-                {
-                    var daysAgo = (now - p.LastOpened.Value).TotalDays;
-                    return daysAgo > 7 && daysAgo <= 30;
-                })
+                .Where(p => DaysAgo(p) > 7 && DaysAgo(p) <= 30)
                 .ToList();
 
             List<Project> olderProjectList = projectList
-                .Where(p => p.LastOpened.HasValue && (now - p.LastOpened.Value).TotalDays > 30)
+                .Where(p => DaysAgo(p) > 30)
                 .ToList();
 
             if (lastWeekProjectList.Any())
