@@ -137,10 +137,33 @@ namespace Astrovisio
 
         public File GetFile(int fileId)
         {
-            return Files.FirstOrDefault(f => f.Id == fileId);
+            return Files?.FirstOrDefault(f => f != null && f.Id == fileId);
         }
 
-        public void UpdateFrom(Project other)
+        /// <summary>
+        /// Copies name, description, favourite flag and dates, leaving the files alone.
+        /// </summary>
+        public void UpdateMetadataFrom(Project other)
+        {
+            if (other == null)
+            {
+                return;
+            }
+
+            Name = other.Name;
+            Favourite = other.Favourite;
+            Description = other.Description;
+            Id = other.Id;
+            Created = other.Created;
+            LastOpened = other.LastOpened;
+        }
+
+        /// <param name="keepLocalFile">
+        /// Files it returns true for keep their local state: used for files with edits the
+        /// server has not received yet. They are still removed if <paramref name="other"/>
+        /// no longer has them.
+        /// </param>
+        public void UpdateFrom(Project other, Func<File, bool> keepLocalFile = null)
         {
             // If 'other' is null, there is nothing to merge/update.
             if (other == null)
@@ -148,13 +171,7 @@ namespace Astrovisio
                 return;
             }
 
-            // Copy basic project metadata from 'other' (shallow copy).
-            Name = other.Name;
-            Favourite = other.Favourite;
-            Description = other.Description;
-            Id = other.Id;
-            Created = other.Created;
-            LastOpened = other.LastOpened;
+            UpdateMetadataFrom(other);
 
 
             // If the source project has no files, it means the canonical state is "no files".
@@ -223,7 +240,10 @@ namespace Astrovisio
                     if (current != null && current.Id == otherFile.Id)
                     {
                         // Keep the same reference and just update its fields.
-                        current.UpdateFrom(otherFile);
+                        if (keepLocalFile == null || !keepLocalFile(current))
+                        {
+                            current.UpdateFrom(otherFile);
+                        }
                         found = true;
                         break;
                     }

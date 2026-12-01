@@ -54,6 +54,49 @@ namespace Astrovisio
         }
 
         /// <summary>
+        /// Writes a processed dataset as CSV, header first, for inspection outside the app.
+        /// </summary>
+        public static void SaveDataPackCsv(DataPack dataPack, string filePath)
+        {
+            if (dataPack == null)
+            {
+                Debug.LogError("[DebugUtility] SaveDataPackCsv: no dataset to save.");
+                return;
+            }
+
+            var culture = System.Globalization.CultureInfo.InvariantCulture;
+
+            // Written row by row rather than accumulated in a StringBuilder: a full
+            // dataset would otherwise become a multi-gigabyte string in memory.
+            using (var writer = new StreamWriter(filePath, false, Encoding.UTF8))
+            {
+                if (dataPack.Columns != null && dataPack.Columns.Length > 0)
+                {
+                    writer.WriteLine(string.Join(",", dataPack.Columns));
+                }
+
+                if (dataPack.ColumnValues != null)
+                {
+                    int columnCount = dataPack.ColumnCount;
+                    for (int row = 0; row < dataPack.RowCount; row++)
+                    {
+                        for (int col = 0; col < columnCount; col++)
+                        {
+                            if (col > 0)
+                            {
+                                writer.Write(',');
+                            }
+                            writer.Write(dataPack.ColumnValues[col][row].ToString(culture));
+                        }
+                        writer.WriteLine();
+                    }
+                }
+            }
+
+            Debug.Log("CSV saved in: " + filePath);
+        }
+
+        /// <summary>
         /// Save the text to a JSON file under persistentDataPath (or a custom directory).
         /// Returns the full path of the written file.
         /// </summary>

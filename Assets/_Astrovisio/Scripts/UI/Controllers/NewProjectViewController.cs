@@ -224,47 +224,12 @@ namespace Astrovisio
 
             try
             {
-                Project createdProject = await ProjectManager.CreateProject(name, description, paths, false);
+                // Orders the new files as listed here, and shows the loader meanwhile.
+                Project createdProject = await ProjectManager.CreateProject(name, description, paths);
                 if (createdProject == null)
                 {
-                    UIManager.SetLoadingView(false);
                     return;
                 }
-
-                // TODO: Back-end should popolate order, not front-end
-                List<FileInfo> fileList = newProjectfilesController.GetFileList();
-
-                // Debug.Log("=== createdProject.Files ===");
-                // foreach (var f in createdProject.Files)
-                //     Debug.Log($"{f.Name} | {f.Path} | {f.Size} | Order={f.Order}");
-
-                // Debug.Log("=== fileList ===");
-                // foreach (var f in fileList)
-                //     Debug.Log($"{f.Name} | {f.Path} | {f.Size}");
-
-                // int[] fileIdOrder = new int[createdProject.Files.Count];
-
-                if (createdProject.Files != null && createdProject.Files.Count > 0 && fileList.Count == createdProject.Files.Count)
-                {
-                    for (int i = 0; i < fileList.Count; i++)
-                    {
-                        // Debug.Log($"{createdProject.Files.Count} @ {createdProject.Files[i].Order} @ {createdProject.Files[i].Name}");
-                        File file = createdProject.Files.FirstOrDefault(f => (f.Name + "." + f.Type) == fileList[i].Name); //  && f.Size == fileList[i].Size
-                        if (file != null)
-                        {
-                            file.Order = i;
-                            await ProjectManager.UpdateFile(createdProject.Id, file);
-                            // Debug.Log("Done: " + file.Order + " - " + file.Name);
-
-                            // fileIdOrder[i] = file.Id;
-                        }
-                    }
-                }
-
-                // createdProject.order
-                // _ = ProjectManager.UpdateProject(createdProject.Id, createdProject);
-
-                UIManager.SetLoadingView(false);
 
                 OnExit();
             }

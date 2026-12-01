@@ -125,6 +125,9 @@ namespace Astrovisio
             projectManager.ProjectCreated += OnProjectCreated;
             projectManager.ProjectDeleted += OnProjectDeleted;
             projectManager.ApiError += OnApiError;
+            projectManager.BusyChanged += OnBusyChanged;
+            projectManager.ProgressChanged += OnProgressChanged;
+            projectManager.ProjectsFetchFailed += OnProjectsFetchFailed;
 
             projectManager.FetchAllProjects();
         }
@@ -324,6 +327,22 @@ namespace Astrovisio
             toastMessageController.SetToastErrorMessage($"{message}");
         }
 
+        private void OnBusyChanged(bool busy)
+        {
+            SetLoadingView(busy);
+        }
+
+        private void OnProgressChanged(float progress, string message)
+        {
+            SetLoadingView(true, LoaderType.Bar);
+            SetLoadingBarProgress(progress, message);
+        }
+
+        private void OnProjectsFetchFailed()
+        {
+            SetStartErrorViewVisibility(true);
+        }
+
         public void SetEditProject(Project project)
         {
             // Debug.Log("SetEditProject");
@@ -422,7 +441,7 @@ namespace Astrovisio
         {
             Project currentProject = projectManager.GetCurrentProject();
             Settings settings = SettingsManager.Instance.GetCurrentFileSettings();
-            File file = projectManager.GetCurrentProject().Files.Find(i => i.Id == ReelManager.Instance.GetReelCurrentFileId(projectManager.GetCurrentProject().Id));
+            File file = projectManager.GetCurrentProject().Files.Find(i => i.Id == renderManager.GetReelCurrentFileId(projectManager.GetCurrentProject().Id));
             settings.Path = file.Path;
 
             await ScreenshotUtils.TakeScreenshotWithJson(currentProject.Name, file, Camera.main, renderManager.DataRenderer.GetAstrovidioDataSetRenderer().gameObject, settings, uiVisibility);

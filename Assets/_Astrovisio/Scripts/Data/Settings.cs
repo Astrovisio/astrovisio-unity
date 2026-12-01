@@ -52,6 +52,54 @@ namespace Astrovisio
             set => noise = value;
         }
 
+        /// <summary>
+        /// Copies another instance's values in while keeping this instance and its
+        /// <see cref="Setting"/> objects, which views hold on to. Settings are matched by name.
+        /// </summary>
+        public void UpdateFrom(Settings other)
+        {
+            if (other == null || ReferenceEquals(other, this))
+            {
+                return;
+            }
+
+            Path = other.Path;
+            Noise = other.Noise;
+
+            // Same list, e.g. a save answered with the values it was sent: nothing to merge.
+            if (ReferenceEquals(other.Variables, variables))
+            {
+                return;
+            }
+
+            if (other.Variables == null)
+            {
+                variables?.Clear();
+                return;
+            }
+
+            variables ??= new List<Setting>();
+            variables.RemoveAll(local => local == null || !other.Variables.Exists(o => o != null && o.Name == local.Name));
+
+            foreach (Setting incoming in other.Variables)
+            {
+                if (incoming == null)
+                {
+                    continue;
+                }
+
+                Setting existing = variables.Find(s => s.Name == incoming.Name);
+                if (existing != null)
+                {
+                    existing.UpdateFrom(incoming);
+                }
+                else
+                {
+                    variables.Add(incoming.Clone());
+                }
+            }
+        }
+
         public void SetDefaults(File file)
         {
             Noise = 0f;

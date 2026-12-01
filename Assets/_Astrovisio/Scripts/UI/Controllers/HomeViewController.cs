@@ -138,6 +138,11 @@ namespace Astrovisio
                 projectRow.RegisterCallback<ClickEvent>(async evt =>
                 {
                     Project projectOpened = await ProjectManager.OpenProject(project.Id);
+                    if (projectOpened == null)
+                    {
+                        // Could not be loaded; the error has been reported.
+                        return;
+                    }
 
                     UIManager.SetLoadingView(true);
 

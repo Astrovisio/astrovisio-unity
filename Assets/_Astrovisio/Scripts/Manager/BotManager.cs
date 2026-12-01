@@ -21,6 +21,7 @@ using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System;
 using CatalogData;
@@ -37,9 +38,6 @@ namespace Astrovisio
         private const string OpacityMapping = "Opacity";
         private const string ReportFileName = "AutoProcessReport.txt";
         private const int ProgressLogEvery = 25;
-        private const int MaxPollFailures = 10;
-        private const string JobDone = "done";
-        private const string JobError = "error";
 
         [Header("Dependencies")]
         [SerializeField] private ProjectManager projectManager;
@@ -88,6 +86,8 @@ namespace Astrovisio
         public string LastError { get; private set; }
         public string ReportPath { get; private set; }
 
+        private CancellationTokenSource cancellation;
+
         /// <summary>
         /// Asks the running batch to stop after the files currently in flight. Already saved
         /// files keep their parameters: only the remaining queue is dropped.
@@ -97,6 +97,7 @@ namespace Astrovisio
             if (IsRunning)
             {
                 CancelRequested = true;
+                cancellation?.Cancel();
             }
         }
 
@@ -125,7 +126,7 @@ namespace Astrovisio
 
             RenderManager.Instance.RenderReelNext(project.Id);
 
-            File file = ReelManager.Instance.GetReelCurrentFile(project.Id);
+            File file = projectManager.TryGetSession(project.Id, out ProjectSession session) ? session.CurrentFile : null;
             if (file == null) return;
 
             SettingsManager.Instance.SetSettings(project.Id, file.Id);
@@ -213,6 +214,8 @@ namespace Astrovisio
         {
             IsRunning = true;
             CancelRequested = false;
+            cancellation?.Dispose();
+            cancellation = new CancellationTokenSource();
             TotalFiles = fileCount;
             SavedCount = 0;
             ProcessedCount = 0;
@@ -282,44 +285,25 @@ namespace Astrovisio
         /// </summary>
         private async Task WaitForJob(FileReport report)
         {
-            int consecutiveFailures = 0;
-
-            while (!CancelRequested)
+            try
             {
-                await Task.Delay(Mathf.Max(100, jobPollIntervalMs));
+                await projectManager.WaitForProcessingJob(
+                    report.JobId.Value,
+                    Mathf.Max(100, jobPollIntervalMs),
+                    status => report.JobProgress = status.Progress,
+                    cancellation.Token);
 
-                JobStatusResponse status = await projectManager.GetJobStatus(report.JobId.Value);
-
-                if (status == null)
-                {
-                    // Bound the loop: without it a vanished job or a dead server spins forever.
-                    if (++consecutiveFailures >= MaxPollFailures)
-                    {
-                        Fail(report, $"job {report.JobId} unreachable after {MaxPollFailures} attempts.");
-                        return;
-                    }
-
-                    continue;
-                }
-
-                consecutiveFailures = 0;
-                report.JobProgress = status.Progress;
-
-                if (status.Status == JobDone)
-                {
-                    report.Processed = true;
-                    ProcessedCount++;
-                    return;
-                }
-
-                if (status.Status == JobError)
-                {
-                    Fail(report, string.IsNullOrEmpty(status.Error) ? "processing job failed." : status.Error);
-                    return;
-                }
+                report.Processed = true;
+                ProcessedCount++;
             }
-
-            report.AddWarning("cancelled while waiting for its processing job.");
+            catch (OperationCanceledException)
+            {
+                report.AddWarning("cancelled while waiting for its processing job.");
+            }
+            catch (Exception ex)
+            {
+                Fail(report, ex.Message);
+            }
         }
 
         /// <summary>

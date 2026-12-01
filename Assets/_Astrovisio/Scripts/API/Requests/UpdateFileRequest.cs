@@ -51,6 +51,29 @@ namespace Astrovisio
         [JsonProperty("variables")]
         public List<Variable> Variables { get; set; }
 
+        /// <summary>
+        /// The request that saves <paramref name="file"/> as it is now.
+        /// </summary>
+        /// <remarks>
+        /// The variables list is shared, not copied: serialize the request right away, before
+        /// anything else can edit the file.
+        /// </remarks>
+        public static UpdateFileRequest From(File file)
+        {
+            return new UpdateFileRequest
+            {
+                Type = file.Type,
+                Name = file.Name,
+                Path = file.Path,
+                Size = file.Size,
+                Processed = file.Processed,
+                Downsampling = file.Downsampling,
+                Order = file.Order,
+                ProcessedPath = file.ProcessedPath,
+                Variables = file.Variables
+            };
+        }
+
     }
 
 }

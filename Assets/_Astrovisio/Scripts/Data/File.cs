@@ -20,7 +20,9 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -248,6 +250,7 @@ namespace Astrovisio
             Order = other.Order;
             Name = other.Name;
             Size = other.Size;
+            totalPoints = other.totalPoints;
             Id = other.Id;
 
 
@@ -325,6 +328,65 @@ namespace Astrovisio
                     newVar.UpdateFrom(otherVar);
                     Variables.Add(newVar);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Every field a save sends that the user can change, as one string. Two equal
+        /// fingerprints mean a save would not change anything on the server.
+        /// </summary>
+        /// <remarks>
+        /// The processed state is left out on purpose: it is the server's to decide, and
+        /// the app flips it locally without that being an edit.
+        /// </remarks>
+        internal string GetEditFingerprint()
+        {
+            StringBuilder builder = new StringBuilder();
+            builder.Append(Downsampling.ToString("R", CultureInfo.InvariantCulture)).Append(';').Append(Order);
+
+            foreach (Variable variable in Variables)
+            {
+                builder.Append(';');
+                variable?.AppendEditFingerprint(builder);
+            }
+
+            return builder.ToString();
+        }
+
+        /// <summary>
+        /// Copies the user's choices - downsampling, order, and each variable's selection,
+        /// axis and thresholds - from another copy of the same file, such as one read back
+        /// from a saved project. Variables are matched by name.
+        /// </summary>
+        internal void CopyEditsFrom(File other)
+        {
+            if (other == null)
+            {
+                return;
+            }
+
+            Downsampling = other.Downsampling;
+            Order = other.Order;
+
+            if (other.Variables == null)
+            {
+                return;
+            }
+
+            foreach (Variable variable in Variables)
+            {
+                Variable saved = other.Variables.FirstOrDefault(v => v != null && v.Name == variable.Name);
+                if (saved == null)
+                {
+                    continue;
+                }
+
+                variable.Selected = saved.Selected;
+                variable.XAxis = saved.XAxis;
+                variable.YAxis = saved.YAxis;
+                variable.ZAxis = saved.ZAxis;
+                variable.ThrMinSel = saved.ThrMinSel;
+                variable.ThrMaxSel = saved.ThrMaxSel;
             }
         }
 

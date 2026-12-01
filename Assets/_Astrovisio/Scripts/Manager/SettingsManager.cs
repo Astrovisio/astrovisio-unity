@@ -39,9 +39,8 @@ namespace Astrovisio
         [SerializeField] private bool logRequests;
 
         // === Events ===
+        /// <summary>Raised when a file's render settings were loaded from the server.</summary>
         public event Action<ProjectFile> OnSettingsAdd;
-
-        private readonly Dictionary<ProjectFile, Settings> settingsDictionary = new();
 
         private void Awake()
         {
@@ -63,8 +62,9 @@ namespace Astrovisio
                 return;
             }
 
+            // Nothing to do on close or delete: the settings live in the project's session,
+            // which goes away with it.
             projectManager.ProjectOpened += OnProjectOpened;
-            projectManager.ProjectClosed += OnProjectClosed;
             projectManager.FileProcessed += OnFileProcessed;
             projectManager.FileUpdated += OnFileUpdated;
         }
@@ -74,7 +74,6 @@ namespace Astrovisio
             if (projectManager != null)
             {
                 projectManager.ProjectOpened -= OnProjectOpened;
-                projectManager.ProjectClosed -= OnProjectClosed;
                 projectManager.FileProcessed -= OnFileProcessed;
                 projectManager.FileUpdated -= OnFileUpdated;
             }
@@ -90,28 +89,7 @@ namespace Astrovisio
 
             try
             {
-                RemoveSettings(project.Id, file.Id);
-
-                Settings settings = await GetSettings(project.Id, file.Id);
-                // Debug.LogWarning(JsonConvert.SerializeObject(settings));
-
-                // Debug.LogWarning((settings != null) + " " + settings.Variables.Count);
-                if (settings != null && settings.Variables.Count == 0)
-                {
-                    settings.SetDefaults(file);
-                    // Debug.LogError(JsonConvert.SerializeObject(settings));
-
-                    Settings updatedSettings = await UpdateSettings(project.Id, file.Id);
-
-                    if (logRequests)
-                    {
-                        Debug.Log(JsonConvert.SerializeObject(updatedSettings));
-                        Debug.Log($"[SettingsManager] Settings defaulted for {new ProjectFile(project.Id, file.Id)} " + $"(var count: {settings.Variables?.Count ?? 0}).");
-                    }
-                }
-
-                ProjectFile key = new ProjectFile(project.Id, file.Id);
-                AddSettings(project.Id, file.Id, settings);
+                await LoadSettings(project.Id, file, defaultsWhenEmpty: true);
             }
             catch (Exception ex)
             {
@@ -121,7 +99,6 @@ namespace Astrovisio
 
         private async void OnFileUpdated(Project project, File file)
         {
-
             if (project == null || file == null)
             {
                 return;
@@ -129,29 +106,7 @@ namespace Astrovisio
 
             try
             {
-                // Debug.Log(">>>>>>>>> OnFileUpdated " + file.Path);
-                RemoveSettings(project.Id, file.Id);
-
-                Settings settings = await GetSettings(project.Id, file.Id);
-                // Debug.LogWarning(JsonConvert.SerializeObject(settings));
-
-                // Debug.LogWarning((settings != null) + " " + settings.Variables.Count);
-                if (settings != null && settings.Variables.Count == 0)
-                {
-                    settings.SetDefaults(file);
-                    // Debug.LogError(JsonConvert.SerializeObject(settings));
-
-                    // Settings updatedSettings = await UpdateSettings(project.Id, file.Id);
-                    // Debug.LogError(JsonConvert.SerializeObject(updatedSettings));
-
-                    if (logRequests)
-                    {
-                        Debug.Log($"[SettingsManager] Settings defaulted for {new ProjectFile(project.Id, file.Id)} " + $"(var count: {settings.Variables?.Count ?? 0}).");
-                    }
-                }
-
-                ProjectFile key = new ProjectFile(project.Id, file.Id);
-                AddSettings(project.Id, file.Id, settings);
+                await LoadSettings(project.Id, file, defaultsWhenEmpty: true);
             }
             catch (Exception ex)
             {
@@ -161,55 +116,85 @@ namespace Astrovisio
 
         private async void OnProjectOpened(Project project)
         {
-            Debug.Log("OnProjectOpened");
-
-            if (project == null)
+            if (project?.Files == null)
             {
                 return;
             }
 
-            foreach (File file in project.Files)
+            try
             {
-                Settings settings = await GetSettings(project.Id, file.Id);
-                if (settings == null)
-                {
-                    Debug.Log($"No settings found for P{project.Id}-F{file.Id}");
-                }
-                else
-                {
-                    AddSettings(project.Id, file.Id, settings);
-                }
+                // Only what is missing: the event also fires when switching back to a project
+                // that is already open.
+                await Task.WhenAll(project.Files
+                    .Where(file => file != null && !TryGetSettings(project.Id, file.Id, out _))
+                    .Select(file => LoadSettings(project.Id, file, defaultsWhenEmpty: false))
+                    .ToList());
             }
-
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[SettingsManager] Could not load the render settings of P{project.Id}: {ex.Message}");
+            }
         }
 
-        private void OnProjectClosed(Project project)
+        /// <summary>
+        /// Reads a file's render settings from the server into the project's session. The
+        /// cached ones stay available until the answer arrives, so views never find them missing.
+        /// </summary>
+        /// <param name="defaultsWhenEmpty">
+        /// Fill an empty answer with defaults. A file update deletes the render rows and only
+        /// processing recreates them, so the defaults stay local until then: the server refuses
+        /// settings it has no rows for.
+        /// </param>
+        private async Task LoadSettings(int projectId, File file, bool defaultsWhenEmpty)
         {
-            if (project == null)
+            Settings settings = await apiManager.GetSettings(projectId, file.Id);
+
+            if (defaultsWhenEmpty && (settings.Variables == null || settings.Variables.Count == 0))
+            {
+                settings.SetDefaults(file);
+
+                if (logRequests)
+                {
+                    Debug.Log($"[SettingsManager] Settings defaulted for {new ProjectFile(projectId, file.Id)} (var count: {settings.Variables.Count}).");
+                }
+            }
+
+            FillMissingThresholds(settings, file);
+            AddSettings(projectId, file.Id, settings);
+        }
+
+        /// <summary>
+        /// The server copies a render row's thresholds from the file's selected range, which is
+        /// null when the range was never set: such a row has no thresholds at all. Fall back to
+        /// the variable's full range so readers can rely on <c>ThrMin</c>/<c>ThrMax</c>.
+        /// </summary>
+        private static void FillMissingThresholds(Settings settings, File file)
+        {
+            if (settings?.Variables == null || file?.Variables == null)
             {
                 return;
             }
 
-            List<ProjectFile> toRemove = new List<ProjectFile>();
-            foreach (KeyValuePair<ProjectFile, Settings> kv in settingsDictionary)
+            foreach (Setting setting in settings.Variables)
             {
-                if (kv.Key.ProjectId == project.Id)
+                Variable variable = file.Variables.Find(v => v.Name == setting.Name);
+                if (variable == null)
                 {
-                    toRemove.Add(kv.Key);
+                    continue;
                 }
-            }
-            foreach (ProjectFile k in toRemove)
-            {
-                settingsDictionary.Remove(k);
-            }
 
-            Debug.Log($"[SettingsManager] Project {project.Id} closed. Removed {toRemove.Count} settings entries.");
+                setting.ThrMin ??= variable.ThrMin;
+                setting.ThrMax ??= variable.ThrMax;
+            }
         }
 
         // === Data ===
+        /// <summary>The cached render settings of a file of an open project.</summary>
         public bool TryGetSettings(int projectId, int fileId, out Settings settings)
         {
-            return settingsDictionary.TryGetValue(new ProjectFile(projectId, fileId), out settings);
+            settings = null;
+            return projectManager.TryGetSession(projectId, out ProjectSession session)
+                && session.TryGetSettings(fileId, out settings);
         }
 
         public Setting GetSetting(int projectId, int fileId, string varName)
@@ -219,7 +204,7 @@ namespace Astrovisio
                 return null;
             }
 
-            if (!settingsDictionary.TryGetValue(new ProjectFile(projectId, fileId), out Settings settings) ||
+            if (!TryGetSettings(projectId, fileId, out Settings settings) ||
                 settings?.Variables == null || settings.Variables.Count == 0)
             {
                 Debug.LogWarning($"[SettingsManager] No settings cached for P{projectId}-F{fileId} or no variables present.");
@@ -239,11 +224,16 @@ namespace Astrovisio
 
             var key = new ProjectFile(projectId, fileId);
 
-            // Ensure a Settings container exists for this key
-            if (!settingsDictionary.TryGetValue(key, out var settings) || settings == null)
+            if (!projectManager.TryGetSession(projectId, out ProjectSession session))
             {
-                settings = new Settings { Variables = new List<Setting>() };
-                settingsDictionary[key] = settings;
+                Debug.LogWarning($"[SettingsManager] AddSetting skipped: project {projectId} is not open.");
+                return false;
+            }
+
+            // Ensure a Settings container exists for this key
+            if (!session.TryGetSettings(fileId, out Settings settings))
+            {
+                settings = session.SetSettings(fileId, new Settings { Variables = new List<Setting>() });
                 Debug.Log($"[SettingsManager] Created new Settings container for {key}.");
             }
 
@@ -285,110 +275,53 @@ namespace Astrovisio
                 }
             }
 
-            // Apply insert or update
+            // Apply insert or update. An existing setting keeps its instance: views hold it.
             if (idx >= 0)
             {
-                settings.Variables[idx] = setting;
+                settings.Variables[idx].UpdateFrom(setting);
                 Debug.Log($"[SettingsManager] Updated setting '{setting.Name}' for {key} (mapping: {setting.Mapping ?? "None"}).");
             }
             else
             {
-                settings.Variables.Add(setting);
+                settings.Variables.Add(setting.Clone());
                 Debug.Log($"[SettingsManager] Added setting '{setting.Name}' for {key} (mapping: {setting.Mapping ?? "None"}).");
             }
 
             return true;
         }
 
-        public bool RemoveSetting(int projectId, int fileId, string varName)
-        {
-            if (string.IsNullOrWhiteSpace(varName))
-            {
-                Debug.LogError("[SettingsManager] RemoveSetting failed: 'varName' is null or empty.");
-                return false;
-            }
-
-            var key = new ProjectFile(projectId, fileId);
-
-            if (!settingsDictionary.TryGetValue(key, out var settings) || settings?.Variables == null)
-            {
-                Debug.LogWarning($"[SettingsManager] RemoveSetting: no cached Settings or Variables for {key}.");
-                return false;
-            }
-
-            int idx = settings.Variables.FindIndex(s =>
-                s != null && string.Equals(s.Name, varName, StringComparison.OrdinalIgnoreCase));
-
-            if (idx < 0)
-            {
-                Debug.LogWarning($"[SettingsManager] RemoveSetting: '{varName}' not found for {key}.");
-                return false;
-            }
-
-            settings.Variables.RemoveAt(idx);
-            Debug.Log($"[SettingsManager] Removed setting '{varName}' for {key}.");
-            return true;
-        }
-
+        /// <summary>
+        /// Stores a file's render settings in its project's session, merged into the instance
+        /// views may already hold. Ignored when the project is not open.
+        /// </summary>
         public void AddSettings(int projectId, int fileId, Settings settings)
         {
-            if (settings == null)
+            if (settings == null || !projectManager.TryGetSession(projectId, out ProjectSession session))
             {
                 return;
             }
 
-            ProjectFile key = new ProjectFile(projectId, fileId);
-            settingsDictionary.Remove(key);
-            settingsDictionary.Add(key, settings);
+            session.SetSettings(fileId, settings);
 
-            int count = settingsDictionary[key]?.Variables?.Count ?? 0;
-            Debug.Log($"[SettingsManager] Inserted settings entry for {key} (var count: {count}).");
+            ProjectFile key = new ProjectFile(projectId, fileId);
+            if (logRequests)
+            {
+                Debug.Log($"[SettingsManager] Stored settings for {key} (var count: {settings.Variables?.Count ?? 0}).");
+            }
             OnSettingsAdd?.Invoke(key);
         }
 
-        public bool RemoveSettings(int projectId, int fileId)
-        {
-            ProjectFile key = new ProjectFile(projectId, fileId);
-            bool removed = settingsDictionary.Remove(key);
-
-            if (removed)
-            {
-                Debug.Log($"[SettingsManager] Removed settings entry for {key}.");
-            }
-            else
-            {
-                Debug.LogWarning($"[SettingsManager] No settings entry found for {key} to remove.");
-            }
-
-            return removed;
-        }
-
-        public List<Settings> GetCurrentProjectFilesSettings()
-        {
-            List<Settings> filesSettings = new List<Settings>();
-
-            foreach (File file in projectManager.GetCurrentProject().Files)
-            {
-                Settings settings;
-                if (TryGetSettings(projectManager.GetCurrentProject().Id, file.Id, out settings))
-                {
-                    settings.Path = file.Path;
-                    filesSettings.Add(settings);
-                }
-            }
-
-            return filesSettings;
-        }
-
+        /// <summary>The render settings of the file the current project's reel points at, or null.</summary>
         public Settings GetCurrentFileSettings()
         {
-            Settings settings;
-            if (TryGetSettings(projectManager.GetCurrentProject().Id, (int)ReelManager.Instance.GetReelCurrentFileId(projectManager.GetCurrentProject().Id), out settings))
+            Project project = projectManager.GetCurrentProject();
+            if (project == null || !projectManager.TryGetSession(project.Id, out ProjectSession session))
             {
-                return settings;
+                return null;
             }
 
-            return null;
+            int? fileId = session.CurrentFileId;
+            return fileId.HasValue && session.TryGetSettings(fileId.Value, out Settings settings) ? settings : null;
         }
 
         // === Render ===
@@ -445,6 +378,11 @@ namespace Astrovisio
             }
 
             File file = projectManager.GetLocalFile(projectId, fileId);
+            if (file == null)
+            {
+                return;
+            }
+
             string xAxisName = file.Variables.FirstOrDefault(v => v.XAxis)?.Name;
             string yAxisName = file.Variables.FirstOrDefault(v => v.YAxis)?.Name;
             string zAxisName = file.Variables.FirstOrDefault(v => v.ZAxis)?.Name;
@@ -627,46 +565,23 @@ namespace Astrovisio
         }
 
         // === API ===
-        public async Task<Settings> GetSettings(int projectId, int fileId)
+        /// <summary>Reads a file's render settings from the server. Throws when it fails.</summary>
+        public Task<Settings> GetSettings(int projectId, int fileId)
         {
-            if (apiManager == null)
-            {
-                Debug.LogError("[SettingsManager] APIManager reference is missing.");
-                return null;
-            }
-
-            TaskCompletionSource<Settings> tcs = new TaskCompletionSource<Settings>();
-
-            _ = apiManager.GetSettings(
-                projectId, fileId,
-                onSuccess: s => tcs.TrySetResult(s),
-                onError: err =>
-                {
-                    Debug.LogError("[SettingsManager] GetSettings error: " + err);
-                    tcs.TrySetException(new Exception(err));
-                });
-
-            return await tcs.Task;
+            return apiManager.GetSettings(projectId, fileId);
         }
 
+        /// <summary>
+        /// Saves a file's render settings: <paramref name="settings"/>, or the cached ones when
+        /// null. Throws when the server refuses them.
+        /// </summary>
+        /// <returns>The settings now held for the file, or null when there was nothing to save.</returns>
         public async Task<Settings> UpdateSettings(int projectId, int fileId, Settings settings = null)
         {
-            if (apiManager == null)
+            if (settings == null && !TryGetSettings(projectId, fileId, out settings))
             {
-                Debug.LogError("[SettingsManager] APIManager reference is missing.");
+                Debug.LogWarning($"[SettingsManager] No cached settings for {new ProjectFile(projectId, fileId)}: nothing to save.");
                 return null;
-            }
-
-            ProjectFile key = new ProjectFile(projectId, fileId);
-
-            if (settings == null)
-            {
-
-                if (!settingsDictionary.TryGetValue(key, out settings) || settings?.Variables == null)
-                {
-                    Debug.LogWarning($"[SettingsManager] No cached settings for {key}. " + "Run GetSettings (or wait for FileProcessed) before UpdateSettings.");
-                    return null;
-                }
             }
 
             UpdateSettingsRequest req = new UpdateSettingsRequest
@@ -680,24 +595,12 @@ namespace Astrovisio
                 Debug.Log(JsonConvert.SerializeObject(req));
             }
 
-            TaskCompletionSource<Settings> tcs = new TaskCompletionSource<Settings>();
+            Settings updated = await apiManager.UpdateSettings(projectId, fileId, req);
 
-            _ = apiManager.UpdateSettings(
-                projectId,
-                fileId,
-                req,
-                onSuccess: updated =>
-                {
-                    settingsDictionary[key] = updated ?? new Settings { Variables = new List<Setting>() };
-                    tcs.TrySetResult(updated);
-                },
-                onError: err =>
-                {
-                    Debug.LogError("[SettingsManager] UpdateSettings error: " + err);
-                    tcs.TrySetException(new Exception(err));
-                });
-
-            return await tcs.Task;
+            // Merged without raising OnSettingsAdd: the callers apply the settings themselves.
+            return projectManager.TryGetSession(projectId, out ProjectSession session)
+                ? session.SetSettings(fileId, updated)
+                : updated;
         }
 
     }

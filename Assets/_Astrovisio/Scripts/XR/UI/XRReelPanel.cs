@@ -64,26 +64,11 @@ namespace Astrovisio
         [ContextMenu("Update")]
         public void UpdateUI()
         {
-            if (projectManager == null || ReelManager.Instance == null)
-            {
-                if (labelTMP != null)
-                {
-                    labelTMP.text = "—";
-                }
-                return;
-            }
+            Project project = GetCurrentProjectId();
+            File file = project != null && projectManager.TryGetSession(project.Id, out ProjectSession session)
+                ? session.CurrentFile
+                : null;
 
-            Project project = projectManager.GetCurrentProject();
-            if (project == null)
-            {
-                if (labelTMP != null)
-                {
-                    labelTMP.text = "—";
-                }
-                return;
-            }
-
-            File file = ReelManager.Instance.GetReelCurrentFile(project.Id);
             if (labelTMP != null)
             {
                 labelTMP.text = file?.Name ?? "—";
@@ -92,18 +77,7 @@ namespace Astrovisio
 
         private Project GetCurrentProjectId()
         {
-            if (projectManager == null || ReelManager.Instance == null)
-            {
-                return null;
-            }
-
-            Project project = projectManager.GetCurrentProject();
-            if (project == null)
-            {
-                return null;
-            }
-
-            return project;
+            return projectManager != null ? projectManager.GetCurrentProject() : null;
         }
 
         private void OnPrevClick()

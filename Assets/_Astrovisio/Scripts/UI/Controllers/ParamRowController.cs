@@ -25,8 +25,6 @@ using UnityEngine.UIElements;
 namespace Astrovisio
 {
 
-    public enum Axis { X, Y, Z }
-
     public enum Threshold { Min, Max }
 
     public class ParamRowController
@@ -61,9 +59,6 @@ namespace Astrovisio
         public File File { get; set; }
         public Variable Variable { get; set; }
         public List<BinHistogram> BinHistogramList { get; set; }
-
-        // === Local ===
-        private UIDebouncer _thrDebouncer;
 
 
         public ParamRowController(ProjectManager projectManager, VisualElement root, File file, Variable variable, List<BinHistogram> binHistogramList)
@@ -140,8 +135,6 @@ namespace Astrovisio
                 SetSelected(Variable.Selected);
             });
             SetSelected(Variable.Selected);
-
-            _thrDebouncer = new UIDebouncer(Root, 200);
         }
 
         private void InitAxis()
@@ -266,7 +259,7 @@ namespace Astrovisio
                 (float)Variable.ThrMin,
                 (float)Variable.ThrMax));
 
-            DebouncedNotifyThresholdsChanged();
+            NotifyThresholdsChanged();
         }
 
         public void SetSelected(bool value, bool silent = false)
@@ -393,17 +386,19 @@ namespace Astrovisio
             minMaxSlider.RegisterValueChangedCallback(evt =>
             {
                 ApplySliderClamped(evt.newValue);
-                DebouncedNotifyThresholdsChanged();
+                NotifyThresholdsChanged();
             });
         }
 
-        private void DebouncedNotifyThresholdsChanged()
+        /// <summary>
+        /// Reports the change right away. The save it triggers is coalesced downstream, and
+        /// delaying the report here left a window where processing could start before the
+        /// change had been registered for saving.
+        /// </summary>
+        private void NotifyThresholdsChanged()
         {
-            _thrDebouncer.Run(() =>
-            {
-                OnThresholdChanged?.Invoke(Threshold.Min, this);
-                OnThresholdChanged?.Invoke(Threshold.Max, this);
-            });
+            OnThresholdChanged?.Invoke(Threshold.Min, this);
+            OnThresholdChanged?.Invoke(Threshold.Max, this);
         }
 
         private static bool LessThan(double a, double b, double eps)

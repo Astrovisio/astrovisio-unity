@@ -23,6 +23,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using SFB;
 
 
 namespace Astrovisio
@@ -51,11 +52,6 @@ namespace Astrovisio
 
         // === Local ===
         private File currentFile;
-        // Coalesces the bursts of changes a single interaction produces (assigning an
-        // axis clears it on the previous holder, toggling a row clears its three axes)
-        // into one PUT, while still guaranteeing the last state reaches the server.
-        private const int FileUpdateDebounceMs = 120;
-        private UIDebouncer _fileUpdateDebouncer;
         private ProjectFilesController projectFilesController;
         private readonly Dictionary<Axis, ParamRowController> selectedAxis = new();
         private readonly List<ParamRowController> paramControllers = new();
@@ -74,8 +70,6 @@ namespace Astrovisio
             UIManager = uiManager;
             Root = root;
             Project = project;
-
-            _fileUpdateDebouncer = new UIDebouncer(Root, FileUpdateDebounceMs);
 
             ProjectManager.ProjectUpdated += OnProjectUpdated;
             ProjectManager.FileProcessed += OnFileProcessed;
@@ -164,9 +158,6 @@ namespace Astrovisio
 
         public void Dispose()
         {
-            // Any change still sitting in the debounce would be lost otherwise.
-            _fileUpdateDebouncer.Flush();
-
             projectFilesController.Dispose();
             ProjectManager.ProjectUpdated -= OnProjectUpdated;
             ProjectManager.FileProcessed -= OnFileProcessed;
@@ -181,10 +172,10 @@ namespace Astrovisio
             }
             // Debug.Log("Is current clicked file processed? " + currentFile.Processed);
 
-            // GetProject returns null on any API failure, and this method is async
-            // void: an unchecked dereference here surfaces as an unhandled
-            // NullReferenceException instead of a handled error.
-            Project project = await ProjectManager.GetProject(Project.Id);
+            // Saves the edits still waiting before reloading, so the reload cannot undo them.
+            // Returns null on any API failure, and this method is async void: an unchecked
+            // dereference here surfaces as an unhandled NullReferenceException.
+            Project project = await ProjectManager.RefreshProject(Project.Id);
             if (project == null)
             {
                 Debug.LogWarning($"[ProjectViewController] Could not reload project {Project.Id}; keeping the current file.");
@@ -260,7 +251,8 @@ namespace Astrovisio
             }
 
 
-            FileHistogram fileHistogram = await APIManager.Instance.GetHistogram(Project.Id, currentFile.Id);
+            // Null when the server has no histograms: the rows are then drawn without them.
+            FileHistogram fileHistogram = await ProjectManager.GetHistogram(Project.Id, currentFile.Id);
 
             foreach (Variable variable in currentFile.Variables)
             {
@@ -276,11 +268,8 @@ namespace Astrovisio
 
 
                 // Histogram
-                List<BinHistogram> binHistogramList;
-                if (fileHistogram.TryGet(variable.Name, out binHistogramList))
-                {
-                    
-                }
+                List<BinHistogram> binHistogramList = null;
+                fileHistogram?.TryGet(variable.Name, out binHistogramList);
 
                 ParamRowController paramRowController = new ParamRowController(ProjectManager, paramRow, currentFile, variable, binHistogramList);
                 paramControllers.Add(paramRowController);
@@ -419,26 +408,9 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log("UpdateFile -> " + currentFile.Order);
-            // Marked here rather than in the debounced action: the UI must reflect the
-            // file as stale immediately, even though the PUT is coalesced.
-            currentFile.Processed = false;
-
-            int projectId = Project.Id;
-            File fileToUpdate = currentFile;
-
-            // Debounced, not throttled. The previous version returned early when two
-            // changes landed within 50 ms, so the second one was dropped and the server
-            // kept a state the UI no longer showed.
-            _fileUpdateDebouncer.Run(() => _ = ProjectManager.UpdateFile(projectId, fileToUpdate));
-        }
-
-        /// <summary>
-        /// Sends any pending file update immediately instead of waiting for the debounce.
-        /// </summary>
-        public void FlushPendingFileUpdate()
-        {
-            _fileUpdateDebouncer.Flush();
+            // The burst of changes one interaction produces (assigning an axis clears it on
+            // the previous holder, toggling a row clears its three axes) becomes one request.
+            ProjectManager.QueueFileSave(Project.Id, currentFile);
         }
 
         private void InitFileContainer()
@@ -457,10 +429,22 @@ namespace Astrovisio
         {
             saveButton.RegisterCallback<ClickEvent>(evt =>
             {
-                ProjectManager.SaveProjectToJSON();
                 evt.StopPropagation();
-                // Debug.Log("SaveButton clicked");
+                SaveProjectToJson();
             });
+        }
+
+        private void SaveProjectToJson()
+        {
+            string path = StandaloneFileBrowser.SaveFilePanel("Save Project", "", Project.Name + ".json", "json");
+            if (string.IsNullOrEmpty(path))
+            {
+                // Dialog cancelled.
+                return;
+            }
+
+            string json = ProjectManager.ExportProjectJson(Project.Id);
+            System.IO.File.WriteAllText(path, json, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
         }
 
         private void InitDeleteButton()
