@@ -65,6 +65,8 @@ namespace Astrovisio
 		public event Action<Project, File> FileUpdated;
 		public event Action<Project, File, DataPack> FileProcessed;
 		public event Action<string> ApiError;
+		/// <summary>Something worked but the user should know about it (e.g. variables left out).</summary>
+		public event Action<string> Warning;
 
 		/// <summary>True while an operation the user has to wait for is running.</summary>
 		public event Action<bool> BusyChanged;
@@ -248,15 +250,17 @@ namespace Astrovisio
 			try
 			{
 				Project created;
+				Project answer;
 				try
 				{
-					created = Store.Merge(await apiManager.CreateProject(new CreateProjectRequest
+					answer = await apiManager.CreateProject(new CreateProjectRequest
 					{
 						Name = name,
 						Description = description,
 						Favourite = false,
 						Paths = paths
-					}));
+					});
+					created = Store.Merge(answer);
 				}
 				catch (Exception ex)
 				{
@@ -274,6 +278,7 @@ namespace Astrovisio
 				}
 
 				ProjectCreated?.Invoke(created);
+				ReportSkippedVariables(answer);
 				return created;
 			}
 			finally
@@ -495,11 +500,12 @@ namespace Astrovisio
 			try
 			{
 				await SaveEditsAsync(projectId);
-				await apiManager.ReplaceProjectFiles(projectId, new ReplaceProjectFilesRequest { Paths = paths });
+				Project answer = await apiManager.ReplaceProjectFiles(projectId, new ReplaceProjectFilesRequest { Paths = paths });
 
 				Project updated = Store.Merge(await apiManager.ReadProject(projectId));
 				SyncSession(projectId);
 				ProjectUpdated?.Invoke(updated);
+				ReportSkippedVariables(answer);
 				return updated;
 			}
 			catch (Exception ex)
@@ -896,6 +902,32 @@ namespace Astrovisio
 		private void ReportProgress(float progress, string status)
 		{
 			ProgressChanged?.Invoke(progress, ProcessingStatusMessages.GetClientMessage(status));
+		}
+
+		/// <summary>
+		/// The server leaves out variables without any finite value (all NaN/Inf) and lists them
+		/// only in the answer that added the file, so this is the one chance to tell the user.
+		/// </summary>
+		private void ReportSkippedVariables(Project answer)
+		{
+			if (answer?.Files == null)
+			{
+				return;
+			}
+
+			string[] lines = answer.Files
+				.Where(f => f.SkippedVariables != null && f.SkippedVariables.Count > 0)
+				.Select(f => $"{f.Name}: {string.Join(", ", f.SkippedVariables)}")
+				.ToArray();
+
+			if (lines.Length == 0)
+			{
+				return;
+			}
+
+			string message = "Variables without finite values were left out. " + string.Join("; ", lines);
+			Debug.LogWarning($"[ProjectManager] {message}");
+			Warning?.Invoke(message);
 		}
 
 		private void ReportError(string context, Exception error)

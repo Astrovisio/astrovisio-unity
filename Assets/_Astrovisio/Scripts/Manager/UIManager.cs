@@ -125,6 +125,7 @@ namespace Astrovisio
             projectManager.ProjectCreated += OnProjectCreated;
             projectManager.ProjectDeleted += OnProjectDeleted;
             projectManager.ApiError += OnApiError;
+            projectManager.Warning += OnWarning;
             projectManager.BusyChanged += OnBusyChanged;
             projectManager.ProgressChanged += OnProgressChanged;
             projectManager.ProjectsFetchFailed += OnProjectsFetchFailed;
@@ -325,6 +326,12 @@ namespace Astrovisio
         private void OnApiError(string message)
         {
             toastMessageController.SetToastErrorMessage($"{message}");
+        }
+
+        // Shown with the error style: there is no warning toast, and the user must notice it.
+        private void OnWarning(string message)
+        {
+            toastMessageController.SetToastErrorMessage(message);
         }
 
         private void OnBusyChanged(bool busy)

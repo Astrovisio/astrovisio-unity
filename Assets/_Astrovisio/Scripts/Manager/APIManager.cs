@@ -94,9 +94,9 @@ namespace Astrovisio
         }
 
         /// <summary>Sets the project's files to exactly the given paths.</summary>
-        public Task ReplaceProjectFiles(int projectId, ReplaceProjectFilesRequest request)
+        public Task<Project> ReplaceProjectFiles(int projectId, ReplaceProjectFilesRequest request)
         {
-            return Send(UnityWebRequest.kHttpVerbPUT, APIEndpoints.UpdateProjectFiles(projectId), JsonConvert.SerializeObject(request));
+            return SendJson<Project>(UnityWebRequest.kHttpVerbPUT, APIEndpoints.UpdateProjectFiles(projectId), JsonConvert.SerializeObject(request));
         }
 
         // === Files ===

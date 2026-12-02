@@ -215,6 +215,13 @@ namespace Astrovisio
             }
         }
 
+        /// <summary>
+        /// Variables the server left out because they have no finite value. Only the answer
+        /// that added the file fills it; it is not stored on the server.
+        /// </summary>
+        [JsonProperty("skipped_variables")]
+        public List<string> SkippedVariables { get; set; } = new();
+
         public Variable GetVariable(string varName)
         {
             return Variables.FirstOrDefault(v => v.Name == varName);
