@@ -636,6 +636,10 @@ namespace CatalogData
         {
             if (_catalogMaterial is not null)
             {
+                // URP 17.3 binds only slice 0 (left eye) of the stereo target before OnRenderObject.
+                // Rebind every slice, or with single-pass instanced both eye copies land in the left eye.
+                Graphics.SetRenderTarget(Graphics.activeColorBuffer, Graphics.activeDepthBuffer, 0, CubemapFace.Unknown, -1);
+
                 GL.PushMatrix();
                 // Update the object transform and point scale on the GPU
                 GL.MultMatrix(transform.localToWorldMatrix);
