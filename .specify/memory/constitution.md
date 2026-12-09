@@ -15,7 +15,7 @@ binding constraint, so every change on the data path MUST preserve these rules:
   data. Loops over points iterate one column at a time, sequentially.
 - Derived per-point data (visibility masks, indices, KD-tree nodes) MUST be justified in the
   plan with its cost in bytes per point and reused across rebuilds when the size is unchanged.
-- References to a dataset (`DataPack`, `DataContainer`, caches such as `ReelManager`) MUST be
+- References to a dataset (`DataPack`, `DataContainer`, caches such as `ProjectSession`) MUST be
   dropped when the project/file is closed, so the GC can reclaim it.
 - Every feature plan touching data MUST state its RAM and VRAM cost as a function of
   N (points) and C (columns), e.g. "+4·N bytes".
@@ -76,7 +76,9 @@ Rationale: file size drives download time, disk use and peak memory while parsin
   MUST keep the derived-work header listing the original file and modifications.
 - Managers are `MonoBehaviour`s wired via `[SerializeField]` and communicate through C#
   `event Action<...>`; no service locators or DI frameworks.
-- New UI MUST use UI Toolkit (UXML/USS) for both desktop and XR panels.
+- New UI MUST use UI Toolkit (UXML/USS) for both desktop and XR panels. Known exception: the
+  existing XR panels in `Scripts/XR/UI` (menu, inspector, reel, settings, noise, params) are uGUI
+  and MAY stay so until migrated. TODO(XR_UI_TOOLKIT): migrate them to UI Toolkit.
 - Comments explain *why* (memory/format/perf decisions), not *what*. New code MUST NOT add
   commented-out code or `Debug.Log` noise.
 - Simplicity: no abstraction with a single implementation, no new package where a few lines
@@ -84,9 +86,13 @@ Rationale: file size drives download time, disk use and peak memory while parsin
 
 ## Technology Stack & Constraints
 
-- Unity **6000.0.43f1**, pinned: minor upgrades break stereo point rendering (right eye).
-- URP 17, XR Interaction Toolkit 3, XR Hands, OpenXR; target Windows PC + Meta Quest 2/3
-  via Quest Link. Desktop (non-VR) mode MUST keep working.
+- Unity **6000.3.30f1** (6.3 LTS), URP 17.3, XR Interaction Toolkit 3.3.2, XR Hands,
+  OpenXR 1.16; target Windows PC + Meta Quest 2/3 via Quest Link. Desktop (non-VR) mode MUST
+  keep working.
+- After any Unity or URP upgrade, stereo point rendering MUST be verified on the headset in
+  Single Pass Instanced, with the dataset drawn in both eyes, before the upgrade is merged.
+  Rationale: URP 17.3 binds only the left-eye slice before `OnRenderObject`, which left the
+  right eye empty until every slice was rebound (commit eb99e4a).
 - Backend: AstroAPI (Docker) over HTTP, accessed only through `APIManager` / `APIEndpoints`.
 - Serialization: Newtonsoft JSON (metadata), `AVD1` datapack (point data).
 - Licence: LGPL-3; iDaVIE-derived code keeps its attribution (`IDAVIE_NOTICE.md`).
@@ -114,4 +120,4 @@ semantic versioning: MAJOR for removing/redefining a principle, MINOR for adding
 or materially expanding guidance, PATCH for wording fixes. `README.md` remains the runtime
 setup guide.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-01
+**Version**: 1.1.0 | **Ratified**: 2026-12-01 | **Last Amended**: 2026-12-09
