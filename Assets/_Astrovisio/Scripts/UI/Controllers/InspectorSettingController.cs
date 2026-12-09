@@ -88,11 +88,19 @@ namespace Astrovisio
             dataInfoTextField = inspectorInfoScrollView.Q<TextField>("DataInfoTextField");
             copyButton = Root.Q<Button>("CopyButton");
 
-            processButton.clicked += () =>
+            processButton.clicked += async () =>
             {
                 processButton.SetEnabled(false);
                 processButton.text = "Processing...";
-                _subscribedKDTree?.PerformSelection();
+
+                // Null when no selection ran (one already running, trees not built yet, or
+                // the dataset went away meanwhile): OnSelectionPerformed, which restores the
+                // button, is not called.
+                if (_subscribedKDTree == null || await _subscribedKDTree.PerformSelection() == null)
+                {
+                    processButton.text = "Process";
+                    processButton.SetEnabled(true);
+                }
             };
 
             isolateSelectionToggle.RegisterValueChangedCallback(evt =>
@@ -258,8 +266,9 @@ namespace Astrovisio
 
             string[] headers = dataRenderer.GetDataContainer().DataPack.Columns;
             float[] info = obj;
-            string[] data = new string[info.Length];
-            for (int i = 0; i < info.Length; i++)
+            // Null when the selection contains no points
+            string[] data = info == null ? new[] { "No points selected" } : new string[info.Length];
+            for (int i = 0; info != null && i < info.Length; i++)
             {
                 data[i] = headers[i] + ": " + info[i];
             }

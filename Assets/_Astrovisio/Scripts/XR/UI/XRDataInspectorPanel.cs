@@ -68,6 +68,7 @@ namespace Astrovisio
         /// it the KD-tree: the panel moves to the new one and applies its settings again.
         /// </summary>
         private KDTreeComponent kDTreeComponent;
+        private bool processing;
 
 
         private void Start()
@@ -105,6 +106,7 @@ namespace Astrovisio
             UpdateShapeUI();
             UpdateSizeUI();
             Hook(RenderManager.Instance.DataRenderer?.GetKDTreeComponent());
+            UpdateProcessButton();
         }
 
         private void OnDestroy()
@@ -144,6 +146,7 @@ namespace Astrovisio
             // The old renderer is being destroyed: its results no longer apply.
             Unhook(hideGizmo: false);
             dataTMP.text = "";
+            UpdateProcessButton();
         }
 
         private void OnFileRenderEnd(Project project, File file)
@@ -162,7 +165,26 @@ namespace Astrovisio
 
             kDTreeComponent = kd;
             kDTreeComponent.OnSelectionPerformed += OnSelectionPerformed;
+            kDTreeComponent.OnInitializationPerformed += OnKDTreeReady;
             ApplySettings();
+
+            // The trees are built in the background after the reel loads
+            if (!kDTreeComponent.IsReady)
+            {
+                dataTMP.text = "Preparing data...";
+            }
+            UpdateProcessButton();
+        }
+
+        private void OnKDTreeReady()
+        {
+            dataTMP.text = "";
+            UpdateProcessButton();
+        }
+
+        private void UpdateProcessButton()
+        {
+            processButton.interactable = !processing && kDTreeComponent != null && kDTreeComponent.IsReady;
         }
 
         private void Unhook(bool hideGizmo)
@@ -175,6 +197,7 @@ namespace Astrovisio
             }
 
             kDTreeComponent.OnSelectionPerformed -= OnSelectionPerformed;
+            kDTreeComponent.OnInitializationPerformed -= OnKDTreeReady;
             if (hideGizmo && kDTreeComponent != null)
             {
                 kDTreeComponent.showSelectionGizmo = false;
@@ -268,8 +291,23 @@ namespace Astrovisio
                 return;
             }
 
-            // The result reaches the panel through OnSelectionPerformed.
-            await kDTreeComponent.PerformSelection();
+            processing = true;
+            UpdateProcessButton();
+
+            try
+            {
+                // The result reaches the panel through OnSelectionPerformed.
+                await kDTreeComponent.PerformSelection();
+            }
+            finally
+            {
+                processing = false;
+                // The panel can be closed while the selection runs
+                if (this != null)
+                {
+                    UpdateProcessButton();
+                }
+            }
         }
 
         private void OnSelectionPerformed(float[] values)

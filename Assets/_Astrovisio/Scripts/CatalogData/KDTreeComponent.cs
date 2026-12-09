@@ -83,7 +83,7 @@ public class KDTreeComponent : MonoBehaviour
     private float[][] data;
     private PointDistance? nearest;
     private SelectionResult areaSelectionResult;
-    private bool running = false;
+    private bool selecting = false;
     private bool computingAreaSelection = false;
 
     [Header("DataInspectors")]
@@ -129,6 +129,9 @@ public class KDTreeComponent : MonoBehaviour
     {
         return computingAreaSelection;
     }
+
+    /// <summary>True once the trees are built and a selection can run.</summary>
+    public bool IsReady => manager != null;
 
     // The action is shared by every renderer: a reel change creates the new one before the
     // old one is destroyed, so disabling it here would switch it off for the new renderer.
@@ -223,6 +226,10 @@ public class KDTreeComponent : MonoBehaviour
         {
             case SelectionMode.SinglePoint:
                 nearest = await ComputeNearestPoint(controllerTransform.position);
+                if (data == null)
+                {
+                    return null;
+                }
                 HashSet<int> indices = new HashSet<int>(new int[1] { nearest.Value.index });
                 selectionResult = new SelectionResult
                 {
@@ -247,14 +254,37 @@ public class KDTreeComponent : MonoBehaviour
         // No dataset means no trees and no visibility array: ComputeSelection would
         // dereference both. Reachable by pressing select before a project is opened,
         // or after one is closed.
-        if (manager == null || data == null || visibilityArray == null)
+        // One selection at a time: they share visibilityArray, which each one clears.
+        if (selecting || manager == null || data == null || visibilityArray == null)
         {
             return null;
         }
 
+        selecting = true;
+        try
+        {
+            return await RunSelection();
+        }
+        finally
+        {
+            selecting = false;
+        }
+    }
+
+    private async Task<SelectionResult> RunSelection()
+    {
+        int[] visibility = visibilityArray;
         Vector3 positionAtAction = controllerTransform.position + Vector3.zero;
         // Quaternion rotationAtAction = controllerTransform.rotation * Quaternion.identity;
-        areaSelectionResult = await ComputeSelection();
+        SelectionResult result = await ComputeSelection();
+
+        // The search runs off the main thread. Meanwhile a reel change or a closed project
+        // can destroy this component or release its data: drop the stale result.
+        if (this == null || result == null || !ReferenceEquals(visibilityArray, visibility))
+        {
+            return null;
+        }
+        areaSelectionResult = result;
 
         // Update Visible Items Array in shader
         astrovisioDatasetRenderer.UpdateDataVisibility(areaSelectionResult.SelectedArray);
@@ -288,7 +318,7 @@ public class KDTreeComponent : MonoBehaviour
 
     private void Update()
     {
-        if (manager == null || running || controllerTransform == null || pointCloudTransform == null)
+        if (manager == null || controllerTransform == null || pointCloudTransform == null)
         {
             return;
         }
@@ -416,7 +446,6 @@ public class KDTreeComponent : MonoBehaviour
         mapping = null;
         nearest = null;
         areaSelectionResult = null;
-        running = false;
         computingAreaSelection = false;
     }
 
@@ -500,6 +529,8 @@ public class KDTreeComponent : MonoBehaviour
 
     private float[] AggregateData(HashSet<int> indices)
     {
+        // Runs on a worker thread: ReleaseData can null the field meanwhile.
+        float[][] data = this.data;
         if (data == null || data.Length == 0 || indices.Count == 0)
         {
             return null;
@@ -659,18 +690,19 @@ public class KDTreeComponent : MonoBehaviour
     {
         Vector3 queryPoint = TransformWorldToDataSpace(point);
 
-        (int index, float distanceSquared) tuple = await Task.Run(() => manager.FindNearest(queryPoint));
+        // Locals: ReleaseData can null the fields while the task runs.
+        KDTreeManager tree = manager;
+        int[] visibility = visibilityArray;
+        (int index, float distanceSquared) tuple = await Task.Run(() => tree.FindNearest(queryPoint));
         PointDistance nearest = new PointDistance(tuple.index, tuple.distanceSquared);
 
-        visibilityArray[nearest.index] = 1;
+        visibility[nearest.index] = 1;
 
         return nearest;
     }
 
     public async Task<SelectionResult> ComputeAreaSelection(Vector3 worldPoint)
     {
-        int dataCount = data[0].Length;
-        computingAreaSelection = true;
         Vector3 queryPoint = TransformWorldToDataSpace(worldPoint);
 
         // Calculate data space radius/size before entering the async task
@@ -688,44 +720,54 @@ public class KDTreeComponent : MonoBehaviour
 
         HashSet<int> indices = null;
 
-        // Copy values for use in async context
+        // Copy values for use in async context. ReleaseData can null the fields meanwhile.
         var mode = selectionMode;
         var size = dataSpaceSize;
+        KDTreeManager tree = manager;
+        int[] visibility = visibilityArray;
 
         SelectionResult result = null;
 
-        await Task.Run(() =>
+        // TransformManipulator blocks grabbing while this is true: always reset it.
+        computingAreaSelection = true;
+        try
         {
-            switch (mode)
+            await Task.Run(() =>
             {
-                case SelectionMode.Sphere:
-                    indices = manager.FindPointsInEllipsoid(queryPoint, size);
-                    break;
+                switch (mode)
+                {
+                    case SelectionMode.Sphere:
+                        indices = tree.FindPointsInEllipsoid(queryPoint, size);
+                        break;
 
-                case SelectionMode.Cube:
-                    indices = manager.FindPointsInBox(queryPoint, size);
-                    break;
+                    case SelectionMode.Cube:
+                        indices = tree.FindPointsInBox(queryPoint, size);
+                        break;
 
-                default:
-                    indices = new HashSet<int>();
-                    break;
-            }
+                    default:
+                        indices = new HashSet<int>();
+                        break;
+                }
 
-            result = new SelectionResult
-            {
-                SelectedIndices = indices,
-                SelectedArray = visibilityArray,
-                CenterPoint = queryPoint,
-                SelectionRadius = selectionMode == SelectionMode.Sphere ? selectionRadius : selectionCubeHalfSize,
-                SelectionMode = selectionMode
-            };
+                result = new SelectionResult
+                {
+                    SelectedIndices = indices,
+                    SelectedArray = visibility,
+                    CenterPoint = queryPoint,
+                    SelectionRadius = selectionMode == SelectionMode.Sphere ? selectionRadius : selectionCubeHalfSize,
+                    SelectionMode = selectionMode
+                };
 
-            if (indices.Count > 0)
-            {
-                result.AggregatedValues = AggregateData(indices);
-            }
-        });
-        computingAreaSelection = false;
+                if (indices.Count > 0)
+                {
+                    result.AggregatedValues = AggregateData(indices);
+                }
+            });
+        }
+        finally
+        {
+            computingAreaSelection = false;
+        }
         return result;
     }
 
