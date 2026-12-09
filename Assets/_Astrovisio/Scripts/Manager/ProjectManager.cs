@@ -336,14 +336,19 @@ namespace Astrovisio
 		}
 
 		/// <summary>Saves the project's name, description and favourite flag.</summary>
+		/// <remarks>
+		/// The cached project changes only once the server accepts the values. On a failure
+		/// ProjectUpdated is raised with the unchanged project, so views showing the new
+		/// values (a toggle already flipped) go back to the saved ones.
+		/// </remarks>
 		/// <returns>The project, or null when it could not be saved (the error is reported).</returns>
-		public async Task<Project> UpdateProject(int projectId, Project project)
+		public async Task<Project> UpdateProject(int projectId, string name, string description, bool favourite)
 		{
 			UpdateProjectRequest request = new UpdateProjectRequest
 			{
-				Name = project.Name,
-				Favourite = project.Favourite,
-				Description = project.Description
+				Name = name,
+				Favourite = favourite,
+				Description = description
 			};
 
 			try
@@ -357,6 +362,11 @@ namespace Astrovisio
 			catch (Exception ex)
 			{
 				ReportError("Could not update the project", ex);
+				Project unchanged = Store.Get(projectId);
+				if (unchanged != null)
+				{
+					ProjectUpdated?.Invoke(unchanged);
+				}
 				return null;
 			}
 		}

@@ -187,8 +187,12 @@ namespace Astrovisio
                             return;
                         }
 
-                        // Remove file
-                        await ProjectManager.RemoveFile(Project.Id, current.file.Id);
+                        // Remove file. On a failure (already reported) the row stays: the
+                        // file is still in the project.
+                        if (!await ProjectManager.RemoveFile(Project.Id, current.file.Id))
+                        {
+                            return;
+                        }
                         RemoveFile(current);
 
                         // Update order
@@ -340,19 +344,19 @@ namespace Astrovisio
                         continue;
                     }
 
-                    // Skip if the file is already in the list
-                    if (fileList.Any(file => file.Path == path))
-                    {
-                        Debug.Log($"File already added: {path}");
-                        continue;
-                    }
-
                     string relativePath = "data/" + Path.GetFileName(path);
 
                     File fileAdded = await ProjectManager.AddFile(Project.Id, relativePath);
                     if (fileAdded == null)
                     {
                         return;
+                    }
+
+                    // AddFile returns the existing file when the project already has it
+                    if (fileList.Any(file => file.file?.Id == fileAdded.Id))
+                    {
+                        Debug.Log($"File already added: {fileAdded.Name}");
+                        continue;
                     }
                     // fileAdded.Order = fileList.Count - 1;
                     // ProjectManager.UpdateFile(Project.Id, fileAdded);

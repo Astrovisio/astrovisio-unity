@@ -486,8 +486,8 @@ namespace Astrovisio
 
             favouriteToggle.RegisterValueChangedCallback(evt =>
             {
-                Project.Favourite = evt.newValue;
-                _ = ProjectManager.UpdateProject(Project.Id, Project);
+                // The cached project changes only if the server accepts the new value.
+                _ = ProjectManager.UpdateProject(Project.Id, Project.Name, Project.Description, evt.newValue);
             });
         }
 
@@ -613,6 +613,8 @@ namespace Astrovisio
 
             projectNameLabel.text = project.Name;
             descriptionLabel.text = project.Description;
+            // Back to the saved value when the server refused the change
+            favouriteToggle.SetValueWithoutNotify(project.Favourite);
         }
 
         private void OnFileProcessed(Project project, File file, DataPack pack)
