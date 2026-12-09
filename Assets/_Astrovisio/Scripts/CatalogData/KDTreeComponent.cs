@@ -130,14 +130,18 @@ public class KDTreeComponent : MonoBehaviour
         return computingAreaSelection;
     }
 
+    // The action is shared by every renderer: a reel change creates the new one before the
+    // old one is destroyed, so disabling it here would switch it off for the new renderer.
+    // Each component only adds and removes its own listener.
     private void OnEnable()
     {
         selectAction.action.Enable();
+        selectAction.action.performed += OnSpacebarPressed;
     }
 
     private void OnDisable()
     {
-        selectAction.action.Disable();
+        selectAction.action.performed -= OnSpacebarPressed;
     }
 
     private void Awake()
@@ -165,8 +169,6 @@ public class KDTreeComponent : MonoBehaviour
 
     private void Start()
     {
-        selectAction.action.performed += OnSpacebarPressed;
-
         if (XRManager.Instance.IsVRActive)
         {
             XRInputController xrInputController = FindFirstObjectByType<XRInputController>();
@@ -949,8 +951,6 @@ public class KDTreeComponent : MonoBehaviour
         {
             Destroy(areaBoxDataInspector.gameObject);
         }
-
-        selectAction.action.performed -= OnSpacebarPressed;
 
         // Aborts any KDTree initialization in progress and drops the trees
         ReleaseData();
