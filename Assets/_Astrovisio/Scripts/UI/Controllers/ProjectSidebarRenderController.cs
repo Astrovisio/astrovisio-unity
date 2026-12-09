@@ -193,40 +193,19 @@ namespace Astrovisio
                 Debug.LogWarning("[Sidebar] Project.Files is null");
                 return;
             }
-            // Debug.Log($"[Sidebar] Files count = {Project.Files.Count}");
-
-            // // Check for data container (debug)
-            // foreach (File f in Project.Files.OrderBy(f => f.Order))
-            // {
-            // bool hasDC = RenderManager.Instance.TryGetDataContainer(Project, f, out var _);
-            // Debug.Log($"[Sidebar] File id={f.Id}, name='{f.Name}', processed={f.Processed}, order={f.Order}, processedPath='{f.ProcessedPath}', hasDataContainer={hasDC}");
-            // }
-
-            File fileToRender = Project.Files.FirstOrDefault(f => f.Processed);
-
-            if (fileToRender == null)
+            // Rendering goes by the reel, which only holds the datasets already loaded. A file
+            // marked processed whose dataset is missing (download failed or still running)
+            // has nothing to show.
+            RenderManager.Instance.RenderReelCurrent(Project.Id);
+            UpdateCurrentFile();
+            if (currentFile == null)
             {
-                fileToRender = Project.Files.FirstOrDefault(f => RenderManager.Instance.TryGetDataContainer(Project, f, out var _));
-                if (fileToRender != null)
-                {
-                    Debug.Log($"[Sidebar] No file with Processed=true found, but a DataContainer for '{fileToRender.Name}' was found. Using it as fallback.");
-                }
+                Debug.LogWarning($"[Sidebar] No dataset loaded for Project id={Project.Id}, name='{Project.Name}'.");
+                return;
             }
 
-            if (fileToRender != null)
-            {
-                // Debug.LogError($"[Sidebar] Rendering file id={fileToRender.Id}, name='{fileToRender.Name}'");
-                RenderManager.Instance.RenderReelCurrent(Project.Id);
-                UpdateCurrentFile();
-                UpdateSidebar();
-                SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
-            }
-            else
-            {
-                Debug.LogWarning($"[Sidebar] No processed file found and no DataContainer registered for Project id={Project.Id}, name='{Project.Name}'. See log above.");
-            }
-
-            // UpdateSidebar();
+            UpdateSidebar();
+            SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
         }
 
         private void UpdateCurrentFile()
@@ -235,6 +214,9 @@ namespace Astrovisio
             int? fileId = RenderManager.Instance.GetReelCurrentFileId(Project.Id);
             if (fileId == null)
             {
+                // Nothing loaded: do not keep a file from an earlier reel.
+                currentFile = null;
+                settings = null;
                 return;
             }
             currentFile = Project.Files?.FirstOrDefault(f => f.Id == fileId.Value);
@@ -283,7 +265,8 @@ namespace Astrovisio
 
         private void UpdateMappingIcons()
         {
-            if (!SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out var settings) ||
+            if (currentFile == null ||
+                !SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out var settings) ||
                 settings?.Variables == null ||
                 settings.Variables.Count == 0 ||
                 paramScrollView == null)

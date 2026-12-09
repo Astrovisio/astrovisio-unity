@@ -77,6 +77,7 @@ namespace Astrovisio
 		// === Local ===
 		private ProjectStore store;
 		private readonly Dictionary<int, ProjectSession> sessions = new Dictionary<int, ProjectSession>();
+		private readonly Dictionary<int, Task> dataLoads = new Dictionary<int, Task>();
 		private Project currentProject;
 		private int busyCount;
 
@@ -653,6 +654,56 @@ namespace Astrovisio
 			}
 			finally
 			{
+				EndBusy();
+			}
+		}
+
+		/// <summary>
+		/// Loads the datasets of the open project's processed files that are not loaded yet.
+		/// </summary>
+		/// <remarks>
+		/// A call made while another is still loading the same project waits for that one, so
+		/// a double click does not download every dataset twice.
+		/// </remarks>
+		public Task LoadProcessedFiles(int projectId)
+		{
+			if (dataLoads.TryGetValue(projectId, out Task running))
+			{
+				return running;
+			}
+
+			Task load = LoadMissingProcessedFiles(projectId);
+			// Already complete when every dataset was loaded: nothing to share.
+			if (!load.IsCompleted)
+			{
+				dataLoads[projectId] = load;
+			}
+			return load;
+		}
+
+		private async Task LoadMissingProcessedFiles(int projectId)
+		{
+			if (!sessions.TryGetValue(projectId, out ProjectSession session))
+			{
+				return;
+			}
+
+			// Busy is counted: the loader stays up until every caller is done.
+			BeginBusy();
+			try
+			{
+				// A copy: the file list can change while a download is awaited.
+				foreach (File file in session.Project.Files.ToList())
+				{
+					if (file.Processed && !session.TryGetData(file.Id, out _))
+					{
+						await GetProcessedFile(projectId, file.Id);
+					}
+				}
+			}
+			finally
+			{
+				dataLoads.Remove(projectId);
 				EndBusy();
 			}
 		}

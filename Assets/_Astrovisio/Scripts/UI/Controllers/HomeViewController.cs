@@ -144,28 +144,7 @@ namespace Astrovisio
                         return;
                     }
 
-                    UIManager.SetLoadingView(true);
-
-                    foreach (File file in projectOpened.Files)
-                    {
-                        if (!file.Processed)
-                        {
-                            continue;
-                        }
-
-                        bool alreadyCached = RenderManager.Instance.TryGetDataContainer(projectOpened.Id, file.Id, out _);
-
-                        if (alreadyCached)
-                        {
-                            // Debug.Log($"[HomeView] Skip GetProcessedFile - cached: {file.Name} (P{projectOpened.Id}, F{file.Id})");
-                            continue;
-                        }
-
-                        // Debug.Log($"[HomeView] Cache miss, calling GetProcessedFile: {file.Name} (P{projectOpened.Id}, F{file.Id})");
-                        await ProjectManager.GetProcessedFile(projectOpened.Id, file.Id);
-                    }
-
-                    UIManager.SetLoadingView(false);
+                    await ProjectManager.LoadProcessedFiles(projectOpened.Id);
                 });
 
                 target.Add(projectRow);

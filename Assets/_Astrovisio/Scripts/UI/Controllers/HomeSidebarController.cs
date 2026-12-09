@@ -121,10 +121,14 @@ namespace Astrovisio
                 Button favouriteButton = favouriteProjectTemplate.Q<Button>();
                 favouriteButton.text = project.Name;
 
-                favouriteButton.clicked += () =>
+                // Same as opening from Home: without the datasets, Render has nothing to show.
+                favouriteButton.clicked += async () =>
                 {
-                    // Debug.Log(project.Name);
-                    _ = ProjectManager.OpenProject(project.Id);
+                    Project projectOpened = await ProjectManager.OpenProject(project.Id);
+                    if (projectOpened != null)
+                    {
+                        await ProjectManager.LoadProcessedFiles(projectOpened.Id);
+                    }
                 };
 
                 favouritesScrollView.Add(favouriteProjectTemplate);
