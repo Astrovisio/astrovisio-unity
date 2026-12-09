@@ -290,7 +290,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Fail(report, ex.Message);
+                Fail(report, ApiException.Describe(ex));
             }
 
             return report;
@@ -326,7 +326,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Fail(report, ex.Message);
+                Fail(report, ApiException.Describe(ex));
             }
         }
 
@@ -413,7 +413,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[BotManager] GetSettings failed for '{file.Name}': {ex.Message}");
+                Debug.LogWarning($"[BotManager] GetSettings failed for '{file.Name}': {ApiException.Describe(ex)}");
                 return null;
             }
         }

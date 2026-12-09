@@ -232,7 +232,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[OnContinueClicked] {ex.Message}");
+                Debug.LogError($"[OnContinueClicked] {ApiException.Describe(ex)}");
                 throw;
             }
         }

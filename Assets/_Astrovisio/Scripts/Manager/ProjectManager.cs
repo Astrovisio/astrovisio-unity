@@ -166,7 +166,7 @@ namespace Astrovisio
 			}
 			catch (Exception ex)
 			{
-				Debug.LogError($"[ProjectManager] Could not load the projects: {ex.Message}");
+				Debug.LogError($"[ProjectManager] Could not load the projects: {ApiException.Describe(ex)}");
 			}
 			finally
 			{
@@ -607,7 +607,7 @@ namespace Astrovisio
 			{
 				// Histograms only decorate the threshold sliders: a missing one must not
 				// keep the variables from showing.
-				Debug.LogWarning($"[ProjectManager] No histogram for P{projectId}-F{fileId}: {ex.Message}");
+				Debug.LogWarning($"[ProjectManager] No histogram for P{projectId}-F{fileId}: {ApiException.Describe(ex)}");
 				return null;
 			}
 		}
@@ -645,7 +645,7 @@ namespace Astrovisio
 					string axisProblem = FindAxisProblem(file, dataPack);
 					if (axisProblem != null)
 					{
-						throw new InvalidOperationException(axisProblem);
+						throw new ApiException(axisProblem);
 					}
 
 					if (saveProjectCSV)
@@ -1002,16 +1002,17 @@ namespace Astrovisio
 
 		private void ReportError(string context, Exception error)
 		{
-			if (error is ApiException)
+			if (error is ApiException api)
 			{
-				Debug.LogError($"[ProjectManager] {context}: {error.Message}");
+				Debug.LogError($"[ProjectManager] {context}: {ApiException.Describe(api)}");
+				ApiError?.Invoke($"{context}: {api.Message}");
 			}
 			else
 			{
+				// Any other exception's message is meant for developers: the user gets the context only.
 				Debug.LogError($"[ProjectManager] {context}: {error}");
+				ApiError?.Invoke($"{context}.");
 			}
-
-			ApiError?.Invoke($"{context}: {error.Message}");
 		}
 
 		/// <summary>Sends the project's registered edits. A failure is reported, not thrown.</summary>

@@ -93,7 +93,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[SettingsManager] OnFileProcessed -> GetSettings failed for P{project.Id}-F{file.Id}: {ex.Message}");
+                Debug.LogError($"[SettingsManager] OnFileProcessed -> GetSettings failed for P{project.Id}-F{file.Id}: {ApiException.Describe(ex)}");
             }
         }
 
@@ -110,7 +110,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[SettingsManager] OnFileUpdated -> GetSettings failed for P{project.Id}-F{file.Id}: {ex.Message}");
+                Debug.LogWarning($"[SettingsManager] OnFileUpdated -> GetSettings failed for P{project.Id}-F{file.Id}: {ApiException.Describe(ex)}");
             }
         }
 
@@ -132,7 +132,7 @@ namespace Astrovisio
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[SettingsManager] Could not load the render settings of P{project.Id}: {ex.Message}");
+                Debug.LogWarning($"[SettingsManager] Could not load the render settings of P{project.Id}: {ApiException.Describe(ex)}");
             }
         }
 

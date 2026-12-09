@@ -179,7 +179,7 @@ namespace Astrovisio
                     // Bounded: a vanished job or a dead server would otherwise be polled forever.
                     if (++failures >= MaxJobPollFailures)
                     {
-                        throw new ApiException($"Lost contact with processing job {jobId}.");
+                        throw new ApiException("Lost contact with the server during processing.", detail: $"job {jobId}: {MaxJobPollFailures} status requests failed");
                     }
                     continue;
                 }
@@ -196,7 +196,8 @@ namespace Astrovisio
                 // unknown job comes back with an error and no status at all.
                 if (status.Status == JobError || (string.IsNullOrEmpty(status.Status) && !string.IsNullOrEmpty(status.Error)))
                 {
-                    throw new ApiException(string.IsNullOrEmpty(status.Error) ? "Processing failed on the server." : status.Error);
+                    // The job's error is free text from the server, so it goes to the log only.
+                    throw new ApiException("Processing failed on the server.", detail: status.Error);
                 }
             }
         }
@@ -212,7 +213,7 @@ namespace Astrovisio
                 }
                 catch (ApiException ex) when (attempt < JobResultAttempts)
                 {
-                    Debug.LogWarning($"[APIManager] Job {jobId} result, attempt {attempt} failed: {ex.Message}");
+                    Debug.LogWarning($"[APIManager] Job {jobId} result, attempt {attempt} failed: {ApiException.Describe(ex)}");
                     await Task.Delay(JobResultRetryDelayMs);
                 }
             }
@@ -226,7 +227,7 @@ namespace Astrovisio
             }
             catch (ApiException ex)
             {
-                Debug.LogWarning($"[APIManager] Job {jobId} status: {ex.Message}");
+                Debug.LogWarning($"[APIManager] Job {jobId} status: {ApiException.Describe(ex)}");
                 return null;
             }
         }
@@ -265,10 +266,10 @@ namespace Astrovisio
             }
             catch (JsonException ex)
             {
-                throw new ApiException("Unreadable answer from the server: " + ex.Message, 0, ex);
+                throw new ApiException("The server sent an answer that could not be read.", 0, ex, detail: ex.Message);
             }
 
-            return result ?? throw new ApiException("Empty answer from the server.");
+            return result ?? throw new ApiException("The server sent an empty answer.");
         }
 
         private static async Task<DataPack> DownloadDataPack(string url, string tempFilePrefix)
@@ -304,18 +305,8 @@ namespace Astrovisio
 
             if (request.result != UnityWebRequest.Result.Success)
             {
-                throw new ApiException(DescribeError(request), request.responseCode);
+                throw ApiException.FromResponse(request.responseCode, request.error, SafeResponseText(request));
             }
-        }
-
-        private static string DescribeError(UnityWebRequest request)
-        {
-            string detail = request.responseCode > 0
-                ? $"HTTP {request.responseCode}: {request.error}"
-                : request.error;
-
-            string body = SafeResponseText(request);
-            return string.IsNullOrEmpty(body) ? detail : $"{detail} - {body}";
         }
 
         /// <summary>
