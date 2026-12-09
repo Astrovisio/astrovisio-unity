@@ -254,15 +254,12 @@ namespace Astrovisio
             switch (setting.Mapping)
             {
                 case null:
-                    Debug.Log("InitParamSettingsPanel -> None");
                     InitNone();
                     break;
                 case OPACITY:
-                    Debug.Log("InitParamSettingsPanel -> Opacity");
                     InitOpacity();
                     break;
                 case COLORMAP:
-                    Debug.Log("InitParamSettingsPanel -> Colormap");
                     InitColormap();
                     break;
             }
@@ -350,15 +347,12 @@ namespace Astrovisio
                 switch (newMappingValue)
                 {
                     case "None":
-                        Debug.Log("Mapping type: None");
                         InitNone(true);
                         break;
                     case "Opacity":
-                        Debug.Log("Mapping type: Opacity");
                         InitOpacity(true);
                         break;
                     case "Colormap":
-                        Debug.Log("Mapping type: Colormap");
                         InitColormap(true);
                         break;
                     default:

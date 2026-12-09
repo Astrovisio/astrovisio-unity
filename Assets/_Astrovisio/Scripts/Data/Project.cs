@@ -262,7 +262,6 @@ namespace Astrovisio
         public Project DeepCopy()
         {
             string json = JsonConvert.SerializeObject(this);
-            Debug.Log($"DeepCopy of {json}");
             return JsonConvert.DeserializeObject<Project>(json);
         }
 

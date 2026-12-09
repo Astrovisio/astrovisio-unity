@@ -117,7 +117,6 @@ namespace Astrovisio
                 }
                 minMaxSlider.SetValueWithoutNotify(new Vector2((float)evt.newValue, minMaxSlider.value.y));
                 OnThresholdChanged?.Invoke(Threshold.Min, this);
-                Debug.Log($"[UI] {Variable.Name} → ThrMin aggiornato a {evt.newValue}");
             });
             maxInputField.RegisterValueChangedCallback(evt =>
             {
@@ -132,7 +131,6 @@ namespace Astrovisio
                 }
                 minMaxSlider.SetValueWithoutNotify(new Vector2(minMaxSlider.value.x, (float)evt.newValue));
                 OnThresholdChanged?.Invoke(Threshold.Max, this);
-                Debug.Log($"[UI] {Variable.Name} → ThrMax aggiornato a {evt.newValue}");
             });
             resetButton = thresholdContainer.Q<Button>("ResetButton");
             resetButton.clicked += OnResetButtonClicked;

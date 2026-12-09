@@ -306,11 +306,6 @@ public class KDTreeComponent : MonoBehaviour
                 break;
         }
 
-        if (areaSelectionResult.SelectedIndices.Count > 0)
-        {
-            Debug.Log(string.Join(", ", areaSelectionResult.AggregatedValues));
-        }
-
         OnSelectionPerformed?.Invoke(areaSelectionResult.AggregatedValues);
 
         return areaSelectionResult;

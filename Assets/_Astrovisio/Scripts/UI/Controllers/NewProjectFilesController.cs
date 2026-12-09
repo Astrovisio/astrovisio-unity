@@ -120,7 +120,6 @@ namespace Astrovisio
                     deleteButton.clickable = new Clickable(() =>
                     {
                         RemoveFile(current);
-                        // PrintListView();
                     });
                 }
 
@@ -130,7 +129,6 @@ namespace Astrovisio
             {
                 onUpdateAction?.Invoke();
                 listView.RefreshItems();
-                // PrintListView();
             };
         }
 
@@ -197,29 +195,6 @@ namespace Astrovisio
         public string GetFormattedTotalSize()
         {
             return FormatFileSize(GetTotalSizeBytes());
-        }
-
-        public void PrintListView()
-        {
-            if (listView?.itemsSource == null)
-            {
-                Debug.LogWarning("ListView or itemsSource is null.");
-                return;
-            }
-
-            Debug.Log($"[ListView] Count = {listView.itemsSource.Count}");
-
-            for (int i = 0; i < listView.itemsSource.Count; i++)
-            {
-                if (listView.itemsSource[i] is FileInfo fileInfo)
-                {
-                    Debug.Log($"[{i}] FileInfo -> Name={fileInfo.Name}, Size={fileInfo.Size}, Path={fileInfo.Path}");
-                }
-                else
-                {
-                    Debug.Log($"[{i}] {listView.itemsSource[i]}");
-                }
-            }
         }
 
     }

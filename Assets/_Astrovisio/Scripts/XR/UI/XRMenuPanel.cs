@@ -150,12 +150,10 @@ namespace Astrovisio.XR
 
         private void HandleScreenRecorderButtonClick()
         {
-            Debug.Log("HandleScreenRecorderButtonClick");
         }
 
         private void HandleScreenshotButtonClick()
         {
-            Debug.Log("HandleScreenshotButtonClick");
             _ = TakeScreenshot();
         }
 

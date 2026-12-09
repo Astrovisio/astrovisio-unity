@@ -108,7 +108,6 @@ namespace Astrovisio
 
         private void OnExitVRButtonClick()
         {
-            Debug.Log("OnExitVRButtonClick");
             XRManager.Instance.ExitVR();
             ClosePanel();
         }

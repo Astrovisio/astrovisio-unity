@@ -117,7 +117,6 @@ namespace Astrovisio
 
         private void OnRightPrimaryButtonPressed()
         {
-            Debug.Log("START");
             // StartResetPosition();
             // ToggleDataInspector();
         }
@@ -135,7 +134,6 @@ namespace Astrovisio
 
         private void OnRightPrimaryButtonReleased()
         {
-            Debug.Log("STOP");
         }
 
         private void OnRightSecondaryButtonReleased()

@@ -234,7 +234,6 @@ namespace Astrovisio
             if (!session.TryGetSettings(fileId, out Settings settings))
             {
                 settings = session.SetSettings(fileId, new Settings { Variables = new List<Setting>() });
-                Debug.Log($"[SettingsManager] Created new Settings container for {key}.");
             }
 
             settings.Variables ??= new List<Setting>();
@@ -279,12 +278,10 @@ namespace Astrovisio
             if (idx >= 0)
             {
                 settings.Variables[idx].UpdateFrom(setting);
-                Debug.Log($"[SettingsManager] Updated setting '{setting.Name}' for {key} (mapping: {setting.Mapping ?? "None"}).");
             }
             else
             {
                 settings.Variables.Add(setting.Clone());
-                Debug.Log($"[SettingsManager] Added setting '{setting.Name}' for {key} (mapping: {setting.Mapping ?? "None"}).");
             }
 
             return true;
@@ -356,13 +353,11 @@ namespace Astrovisio
             switch (setting.Mapping)
             {
                 case null:
-                    Debug.Log("None: " + setting.Mapping);
                     break;
                 case "Opacity":
                     SetOpacity(setting);
                     break;
                 case "Colormap":
-                    Debug.Log("1 " + setting.Name);
                     SetColormap(setting);
                     break;
                 default:
@@ -445,13 +440,13 @@ namespace Astrovisio
         {
             if (setting == null)
             {
-                Debug.Log("[SetOpacity] 'setting' is null.");
+                Debug.LogWarning("[SetOpacity] 'setting' is null.");
                 return;
             }
 
             if (RenderManager.Instance.DataRenderer == null)
             {
-                Debug.Log("[SetOpacity] DataRenderer is null.");
+                Debug.LogWarning("[SetOpacity] DataRenderer is null.");
                 return;
             }
 
@@ -483,13 +478,13 @@ namespace Astrovisio
         {
             if (setting == null)
             {
-                Debug.Log("[SetColormap] Setting is null.");
+                Debug.LogWarning("[SetColormap] Setting is null.");
                 return;
             }
 
             if (RenderManager.Instance.DataRenderer == null)
             {
-                Debug.Log("[SetColormap] DataRenderer is null.");
+                Debug.LogWarning("[SetColormap] DataRenderer is null.");
                 return;
             }
 

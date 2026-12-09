@@ -71,7 +71,6 @@ namespace Astrovisio
 
         private void OnRetryClicked()
         {
-            Debug.Log("OnRetryClicked");
             Root.RemoveFromClassList("active");
             ProjectManager.FetchAllProjects();
         }

@@ -118,7 +118,7 @@ namespace Astrovisio
                 RowCount = rowCount
             };
 
-            Debug.Log($"[DataRenderer] Caricati {pack.RowCount} punti da {fileName}");
+            Debug.Log($"[DataRenderer] Loaded {pack.RowCount} points from {fileName}");
             return pack;
         }
 

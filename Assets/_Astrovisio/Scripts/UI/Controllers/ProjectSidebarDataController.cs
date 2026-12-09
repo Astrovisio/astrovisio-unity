@@ -152,7 +152,6 @@ namespace Astrovisio
                         float value = 1f - (percentage / 100f);
                         currentFile.Downsampling = value;
 
-                        Debug.Log($"[Downsampling] Set to {percentage:0}% → value={value:0.##}");
                         _ = ProjectManager.UpdateFile(Project.Id, currentFile);
                         UpdateProcessDataButton();
                     }
@@ -440,7 +439,6 @@ namespace Astrovisio
 
             if (ReferenceEquals(currentFile, file))
             {
-                Debug.LogError("Return?");
                 return;
             }
 

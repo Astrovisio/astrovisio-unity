@@ -93,10 +93,6 @@ namespace Astrovisio
                 fullScreenshotPath = Path.ChangeExtension(fullScreenshotPath, ".png");
             }
 
-            Debug.Log("Saving screenshot into: " + fullScreenshotPath);
-            Debug.Log(camera);
-
-
             if (camera == null)
             {
                 ScreenCapture.CaptureScreenshot(fullScreenshotPath);
@@ -156,7 +152,6 @@ namespace Astrovisio
             if (metadata != null)
             {
                 AddMetadataToPNG(fullScreenshotPath, metadata);
-                Debug.Log("Metadata written to PNG: " + fullScreenshotPath);
             }
 
             return fullScreenshotPath;
@@ -215,7 +210,6 @@ namespace Astrovisio
                     foreach (var kv in metadata)
                     {
                         pngw.GetMetadata().SetText(kv.Key, kv.Value);
-                        Debug.Log("Added metadata: " + kv.Key + "=" + kv.Value);
                     }
 
                     for (int row = 0; row < info.Rows; row++)

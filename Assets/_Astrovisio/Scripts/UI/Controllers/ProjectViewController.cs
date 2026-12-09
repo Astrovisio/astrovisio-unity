@@ -567,14 +567,6 @@ namespace Astrovisio
             }
 
             await ProjectManager.UpdateFileOrder(Project.Id, orderIds);
-
-            // Check order
-            Debug.LogWarning("CHECK ORDER");
-            for (int i = 0; i < Project.Files.Count; i++)
-            {
-                Debug.Log(Project.Files[i].Order + " - " + Project.Files[i].Name);
-            }
-
         }
 
         private void OnProjectUpdated(Project project)

@@ -412,7 +412,7 @@ namespace CatalogData
                     {
                         if (logErrors)
                         {
-                            Debug.Log($"Can't find column {DataMapping.Mapping.Cmap.Source} (mapped to Cmap)");
+                            Debug.LogWarning($"Can't find column {DataMapping.Mapping.Cmap.Source} (mapped to Cmap)");
                         }
 
                         return false;
@@ -422,7 +422,7 @@ namespace CatalogData
                 {
                     if (logErrors)
                     {
-                        Debug.Log("No mapping for Cmap");
+                        Debug.LogWarning("No mapping for Cmap");
                     }
 
                     return false;
@@ -443,7 +443,7 @@ namespace CatalogData
                     {
                         if (logErrors)
                         {
-                            Debug.Log($"Can't find column {DataMapping.Mapping.Opacity.Source} (mapped to Opacity)");
+                            Debug.LogWarning($"Can't find column {DataMapping.Mapping.Opacity.Source} (mapped to Opacity)");
                         }
 
                         return false;
@@ -453,7 +453,7 @@ namespace CatalogData
                 {
                     if (logErrors)
                     {
-                        Debug.Log("No mapping for Opacity");
+                        Debug.LogWarning("No mapping for Opacity");
                     }
 
                     return false;
@@ -477,7 +477,7 @@ namespace CatalogData
                 {
                     if (logErrors)
                     {
-                        Debug.Log($"Can't find columns {DataMapping.Mapping.X.Source}, {DataMapping.Mapping.Y.Source} and {DataMapping.Mapping.Z.Source} (mapped to X, Y and Z)");
+                        Debug.LogWarning($"Can't find columns {DataMapping.Mapping.X.Source}, {DataMapping.Mapping.Y.Source} and {DataMapping.Mapping.Z.Source} (mapped to X, Y and Z)");
                     }
 
                     return false;
@@ -488,7 +488,7 @@ namespace CatalogData
 
             if (logErrors)
             {
-                Debug.Log("Can't find mappings for X, Y and Z");
+                Debug.LogWarning("Can't find mappings for X, Y and Z");
             }
 
             return false;

@@ -203,10 +203,8 @@ namespace Astrovisio
 
             listView.itemIndexChanged += (oldIndex, newIndex) =>
             {
-                Debug.Log("itemIndexChanged");
                 onUpdateAction?.Invoke();
                 listView.RefreshItems();
-                // PrintListView();
             };
         }
 
@@ -347,14 +345,12 @@ namespace Astrovisio
                     // AddFile returns the existing file when the project already has it
                     if (fileList.Any(file => file.file?.Id == fileAdded.Id))
                     {
-                        Debug.Log($"File already added: {fileAdded.Name}");
                         continue;
                     }
 
                     FileInfo fileInfo = new FileInfo(fileAdded.Path, fileAdded.Name, fileAdded.Size);
                     FileState fileState = new FileState(fileInfo, fileAdded, false);
                     AddFile(fileState);
-                    Debug.Log($"File added: {fileState.Name} ({fileState.Size} bytes) - {fileState.Path}");
                 }
             }
         }
@@ -372,29 +368,6 @@ namespace Astrovisio
         public void Dispose()
         {
             ProjectManager.ProjectUpdated -= OnProjectUpdated;
-        }
-
-        public void PrintListView()
-        {
-            if (listView?.itemsSource == null)
-            {
-                Debug.LogWarning("ListView or itemsSource is null.");
-                return;
-            }
-
-            Debug.Log($"[ListView] Count = {listView.itemsSource.Count}");
-
-            for (int i = 0; i < listView.itemsSource.Count; i++)
-            {
-                if (listView.itemsSource[i] is FileState fileState)
-                {
-                    Debug.Log($"[{i}] FileState -> Name={fileState.fileInfo.Name}, Size={fileState.fileInfo.Size}, Path={fileState.fileInfo.Path}, State={fileState.processed}");
-                }
-                else
-                {
-                    Debug.Log($"[{i}] {listView.itemsSource[i]}");
-                }
-            }
         }
 
     }

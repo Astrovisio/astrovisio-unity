@@ -188,7 +188,7 @@ namespace Astrovisio
             {
                 if (uiDocument)
                 {
-                    Debug.Log("rootVisualElement or panel is null");
+                    Debug.LogWarning("rootVisualElement or panel is null");
                 }
 
                 return false;

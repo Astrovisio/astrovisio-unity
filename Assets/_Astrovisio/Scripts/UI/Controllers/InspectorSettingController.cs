@@ -156,7 +156,6 @@ namespace Astrovisio
                     {
                         string valueToCopy = $"Aggregation mode: {aggregationMode}\n\n" + dataInfoTextField.value;
                         GUIUtility.systemCopyBuffer = valueToCopy;
-                        Debug.Log("Inspector data copied to clipboard.");
                     }
                 };
             }

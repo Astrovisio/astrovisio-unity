@@ -153,7 +153,6 @@ namespace Astrovisio
 
         private async Task OnApplySetting(Setting setting)
         {
-            Debug.Log("Apply clicked");
 
             SettingsManager.Instance.AddSetting(Project.Id, currentFile.Id, setting);
             await SettingsManager.Instance.UpdateSettings(Project.Id, currentFile.Id);
@@ -166,7 +165,6 @@ namespace Astrovisio
 
         private void OnCancelSetting()
         {
-            Debug.Log("Cancel clicked");
 
             if (settingsPanelController.GetSettingMode() == SettingsPanelController.SettingMode.Axis)
             {
@@ -398,14 +396,13 @@ namespace Astrovisio
                     }
                     else
                     {
-                        Debug.LogError("???");
+                        Debug.LogWarning($"[ProjectSidebarRender] Variable {variable.Name} is flagged as an axis but not as X, Y or Z.");
                         return;
                     }
 
                     // Define click handler
                     EventCallback<ClickEvent> clickHandler = evt =>
                     {
-                        Debug.Log("Clicked: " + variable.Name);
 
                         if (axisButton.ClassListContains("active"))
                         {
@@ -419,7 +416,6 @@ namespace Astrovisio
                             settingsPanel.AddToClassList("active");
 
                             Setting setting = SettingsManager.Instance.GetSetting(Project.Id, currentFile.Id, variable.Name);
-                            Debug.LogWarning($"Name: {setting.Name} - Mapping: {setting.Mapping} - ThrMin: {setting.ThrMin} - ThrMax: {setting.ThrMax}");
                             settingsPanelController.InitAxisSettingsPanel(currentFile, axis, setting);
                         }
                     };
@@ -479,7 +475,6 @@ namespace Astrovisio
                 paramButton.RemoveFromClassList("active");
                 paramButton.clicked += () =>
                 {
-                    Debug.Log("Clicked: " + variable.Name);
 
                     if (paramButton.ClassListContains("active"))
                     {
@@ -493,7 +488,6 @@ namespace Astrovisio
                         settingsPanel.AddToClassList("active");
 
                         Setting setting = SettingsManager.Instance.GetSetting(Project.Id, currentFile.Id, variable.Name);
-                        Debug.LogWarning($"Name: {setting.Name} - Mapping: {setting.Mapping} - ThrMin: {setting.ThrMin} - ThrMax: {setting.ThrMax}");
                         settingsPanelController.InitParamSettingsPanel(currentFile, setting);
 
                         // UpdateRenderManager();

@@ -169,7 +169,6 @@ namespace Astrovisio
                     // Skip if the file is already in the list
                     if (newProjectfilesController.Items.Any(file => file.Path == path))
                     {
-                        Debug.Log($"File already added: {path}");
                         continue;
                     }
 
