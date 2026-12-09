@@ -37,14 +37,6 @@ namespace Astrovisio
         private AstrovisioDataSetRenderer atrovidioDataSetRenderer;
         private KDTreeComponent kdTreeComponent;
 
-        private void OnEnable()
-        {
-            if (RenderManager.Instance.isInspectorModeActive)
-            {
-                UpdateDataInfoPanel();
-            }
-        }
-
         private void Update()
         {
             dataRenderer = RenderManager.Instance.DataRenderer;

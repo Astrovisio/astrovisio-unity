@@ -94,9 +94,6 @@ namespace Astrovisio
         // === Settings ===
         public DataRenderer DataRenderer { get; set; }
 
-        // === Local ===
-        public bool isInspectorModeActive = false;
-
         /// <summary>The project of the dataset on screen, or null.</summary>
         public Project renderedProject { get; private set; }
 
@@ -251,7 +248,6 @@ namespace Astrovisio
             DataRenderer.RenderDataContainer(dc);
 
             SetNoise(0f);
-            SetDataInspector(false, true);
             renderedProject = project;
             renderedFile = file;
             OnFileRenderEnd?.Invoke(project, file);
@@ -268,24 +264,6 @@ namespace Astrovisio
                 Destroy(DataRenderer.gameObject);
                 DataRenderer = null;
             }
-        }
-
-        // === Inspector ===
-        public void SetDataInspector(bool state, bool debugSphereVisibility)
-        {
-            // kdTreeComponent = DataRenderer.GetKDTreeComponent();
-            // kdTreeComponent.SetDataInspectorVisibility(debugSphereVisibility);
-            // isInspectorModeActive = state;
-
-            // if (!XRManager.Instance.IsVRActive)
-            // {
-            //     Transform cameraTarget = FindAnyObjectByType<CameraTarget>().transform;
-            //     DataRenderer.GetKDTreeComponent().controllerTransform = cameraTarget;
-            // }
-            // else
-            // {
-            //     // VR Controller...
-            // }
         }
 
         // === Noise ===

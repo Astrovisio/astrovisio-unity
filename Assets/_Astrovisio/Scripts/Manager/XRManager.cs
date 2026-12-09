@@ -195,15 +195,6 @@ namespace Astrovisio
                 worldCanvasGO.SetActive(true);
                 uiManager.SwitchEventSystemToVR();
 
-                if (RenderManager.Instance.isInspectorModeActive)
-                {
-                    RenderManager.Instance.SetDataInspector(false, true);
-                }
-                else
-                {
-                    RenderManager.Instance.SetDataInspector(false, false);
-                }
-
                 Debug.Log("[XRManager] XR successfully initialized.");
                 OnVRStart?.Invoke();
 
@@ -236,7 +227,6 @@ namespace Astrovisio
             worldCanvasGO.SetActive(false);
             uiManager.SwitchEventSystemToDesktop();
             InitDesktopSettings();
-            RenderManager.Instance.SetDataInspector(false, false);
             uiManager.SetDataInspectorVisibility(false);
 
             RemoveXRUserInterface();

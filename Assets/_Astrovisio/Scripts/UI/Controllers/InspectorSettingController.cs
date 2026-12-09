@@ -189,7 +189,6 @@ namespace Astrovisio
         public void SetInspectorState(bool state)
         {
             selectionState = state;
-            RenderManager.Instance.SetDataInspector(selectionState, selectionState);
             sphereButton.parent.SetEnabled(selectionState);
             sizeInputFloatField.parent.SetEnabled(selectionState);
             mediaDropdownField.parent.SetEnabled(selectionState);
