@@ -110,21 +110,17 @@ namespace Astrovisio
 
             listView.makeItem = () =>
             {
-                // Debug.Log("[FilesController] makeItem: creating row VisualElement");
 
                 VisualElement ve = UIContextSO.listItemFileStateTemplate.CloneTree();
 
                 ve.RegisterCallback<ClickEvent>(evt =>
                 {
-                    // Debug.Log("[FilesController] Row clicked");
 
                     if (onClickAction == null)
                     {
                         Debug.LogWarning("[FilesController] onClickAction is null; skipping invocation");
                         return;
                     }
-
-                    // Debug.Log($"[FilesController] userData is {(ve.userData == null ? "null" : ve.userData.GetType().Name)}");
 
                     if (ve.userData is FileState item)
                     {
@@ -139,7 +135,6 @@ namespace Astrovisio
 
                 return ve;
             };
-
 
             listView.bindItem = (listItemVisualElement, i) =>
             {
@@ -180,7 +175,6 @@ namespace Astrovisio
                     FileState current = entry;
                     deleteButton.clickable = new Clickable(async () =>
                     {
-                        // Debug.LogWarning(Project.Files.Count);
                         if (Project.Files.Count <= 1)
                         {
                             Debug.LogWarning("Can't remove the last file.");
@@ -206,7 +200,6 @@ namespace Astrovisio
                     });
                 }
             };
-
 
             listView.itemIndexChanged += (oldIndex, newIndex) =>
             {
@@ -318,7 +311,6 @@ namespace Astrovisio
 
         private void UpdateFileCounter()
         {
-            // Debug.Log("File counter: " + Project.Files.Count);
             fileCounterLabel.text = $"Files ({Project.Files.Count})";
         }
 
@@ -358,14 +350,11 @@ namespace Astrovisio
                         Debug.Log($"File already added: {fileAdded.Name}");
                         continue;
                     }
-                    // fileAdded.Order = fileList.Count - 1;
-                    // ProjectManager.UpdateFile(Project.Id, fileAdded);
-
 
                     FileInfo fileInfo = new FileInfo(fileAdded.Path, fileAdded.Name, fileAdded.Size);
                     FileState fileState = new FileState(fileInfo, fileAdded, false);
                     AddFile(fileState);
-                    Debug.Log($"File added: {fileState.Name} ({fileState.Size} bytes) - {fileState.Path} @ Order {fileAdded.Order}");
+                    Debug.Log($"File added: {fileState.Name} ({fileState.Size} bytes) - {fileState.Path}");
                 }
             }
         }

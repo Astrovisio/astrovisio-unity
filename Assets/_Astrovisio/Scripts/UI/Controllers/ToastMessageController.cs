@@ -46,7 +46,6 @@ namespace Astrovisio
 
         public void SetToastSuccessMessage(string message)
         {
-            // Debug.Log($"SetToastSuccessMessage: {message}");
             Label successToastMessageLabel = successToastMessage.Q<Label>();
             successToastMessageLabel.text = Clamp(message);
             successToastMessage.AddToClassList("active");
@@ -55,7 +54,6 @@ namespace Astrovisio
 
         public void SetToastErrorMessage(string message)
         {
-            // Debug.Log($"SetToastErrorMessage: {message}");
             Label errorToastMessageLabel = errorToastMessage.Q<Label>();
             errorToastMessageLabel.text = Clamp(message);
             errorToastMessage.AddToClassList("active");

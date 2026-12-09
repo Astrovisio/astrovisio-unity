@@ -170,18 +170,14 @@ namespace Astrovisio
 
             thresholdMinFloatFieldCallback = evt =>
             {
-                // Debug.Log("Changing THRESHOLD Min " + evt.newValue);
                 if (isThresholdUpdating)
                 {
                     return;
                 }
                 isThresholdUpdating = true;
-                // Debug.Log($"{thresholdSlider.minValue} - {(float)evt.newValue}");
                 thresholdSlider.minValue = (float)evt.newValue;
                 tempSetting.ThrMinSel = thresholdSlider.minValue;
-                // Debug.LogWarning($"{thresholdSlider.minValue} - {tempSetting.ThrMinSel}");
 
-                // Debug.Log($"{(float)evt.newValue} et {thresholdSlider.minValue} = {(float)evt.newValue < thresholdSlider.minValue}");
                 if ((float)evt.newValue < thresholdSlider.minValue)
                 {
                     thresholdSliderMinWarningLabel.style.visibility = Visibility.Visible;
@@ -197,18 +193,14 @@ namespace Astrovisio
 
             thresholdMaxFloatFieldCallback = evt =>
             {
-                // Debug.Log("Changing THRESHOLD Max " + evt.newValue);
                 if (isThresholdUpdating)
                 {
                     return;
                 }
                 isThresholdUpdating = true;
-                // Debug.Log($"{thresholdSlider.maxValue} - {(float)evt.newValue}");
                 thresholdSlider.maxValue = (float)evt.newValue;
                 tempSetting.ThrMaxSel = thresholdSlider.maxValue;
-                // Debug.LogWarning($"{thresholdSlider.maxValue} - {tempSetting.ThrMaxSel}");
 
-                // Debug.Log($"{(float)evt.newValue} et {thresholdSlider.maxValue} = {(float)evt.newValue < thresholdSlider.maxValue}");
                 if ((float)evt.newValue > thresholdSlider.maxValue)
                 {
                     thresholdSliderMaxWarningLabel.style.visibility = Visibility.Visible;
@@ -226,7 +218,6 @@ namespace Astrovisio
             thresholdSliderMinFloatField?.RegisterValueChangedCallback(thresholdMinFloatFieldCallback);
             thresholdSliderMaxFloatField?.RegisterValueChangedCallback(thresholdMaxFloatFieldCallback);
 
-
             // SCALING
             List<string> scalingOptions = Enum.GetNames(typeof(ScalingType)).ToList();
             scalingDropdown.choices = scalingOptions;
@@ -234,7 +225,6 @@ namespace Astrovisio
             scalingDropdown.value = tempSetting.Scaling;
             scalingDropdownCallback = evt =>
             {
-                // Debug.Log("Changing SCALING " + evt.newValue);
                 if (Enum.TryParse<ScalingType>(evt.newValue, out var selectedType))
                 {
                     tempSetting.Scaling = selectedType.ToString();
@@ -256,7 +246,6 @@ namespace Astrovisio
             this.file = file;
 
             UnregisterSettingPanelEvents();
-
 
             originalSetting = setting;
             tempSetting = originalSetting.Clone();
@@ -519,7 +508,6 @@ namespace Astrovisio
                 colormapDropdown?.UnregisterValueChangedCallback(colorMapDropdownCallback);
             }
 
-
             if (!Enum.TryParse<ColorMapEnum>(tempSetting.Colormap, true, out var colormap))
             {
                 Debug.LogWarning($"[SetColormapDropdown] Invalid colormap '{tempSetting?.Colormap}'. Using default: {colormap}");
@@ -585,7 +573,6 @@ namespace Astrovisio
             scalingDropdown.value = tempSetting.Scaling;
             scalingDropdownCallback = evt =>
             {
-                // Debug.Log("Changing SCALING " + evt.newValue);
                 if (Enum.TryParse<ScalingType>(evt.newValue, out var selectedType))
                 {
                     tempSetting.Scaling = selectedType.ToString();
@@ -625,7 +612,6 @@ namespace Astrovisio
 
             invertToggleCallback = evt =>
             {
-                // Debug.Log($"Invert toggled: {evt.newValue}");
                 tempSetting.InvertMapping = evt.newValue;
                 SettingsManager.Instance.SetParamSetting(tempSetting);
             };
@@ -755,17 +741,14 @@ namespace Astrovisio
             }
             if (thresholdSliderCallback is not null)
             {
-                // Debug.Log("Unregistered thresholdSliderCallback");
                 thresholdSlider?.UnregisterValueChangedCallback(thresholdSliderCallback);
             }
             if (thresholdMinFloatFieldCallback is not null)
             {
-                // Debug.Log("Unregistered thresholdMinFloatFieldCallback");
                 thresholdSliderMinFloatField?.UnregisterValueChangedCallback(thresholdMinFloatFieldCallback);
             }
             if (thresholdMaxFloatFieldCallback is not null)
             {
-                // Debug.Log("Unregistered thresholdMaxFloatFieldCallback");
                 thresholdSliderMaxFloatField?.UnregisterValueChangedCallback(thresholdMaxFloatFieldCallback);
             }
             if (scalingDropdownCallback is not null)

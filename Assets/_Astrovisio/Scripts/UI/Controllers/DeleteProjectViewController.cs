@@ -59,7 +59,6 @@ namespace Astrovisio
 
         private void OnCancelClicked()
         {
-            // Debug.Log("OnCancelClicked");
             projectToDelete = null;
             Root.RemoveFromClassList("active");
         }

@@ -186,7 +186,6 @@ namespace Astrovisio
 
         public void Render()
         {
-            // Debug.Log($"[Sidebar] Render clicked for Project id={Project?.Id}, name='{Project?.Name}'");
 
             if (Project?.Files == null)
             {
@@ -210,7 +209,6 @@ namespace Astrovisio
 
         private void UpdateCurrentFile()
         {
-            // Debug.LogWarning("Updating current file...");
             int? fileId = RenderManager.Instance.GetReelCurrentFileId(Project.Id);
             if (fileId == null)
             {
@@ -227,8 +225,6 @@ namespace Astrovisio
                 return;
             }
             SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out settings);
-            // Debug.Log(settings);
-            // Debug.LogError($"Updated current file: {currentFile != null}.");
         }
 
         public void UpdateSidebar()
@@ -346,8 +342,6 @@ namespace Astrovisio
                     continue;
                 }
 
-                // Debug.LogWarning($"B {variable.Name} - {variable.XAxis} {variable.YAxis} {variable.ZAxis}");
-
                 VisualElement axisVisualElement = null;
                 Axis axis;
                 if (variable.XAxis)
@@ -372,14 +366,12 @@ namespace Astrovisio
 
                 if (axisVisualElement != null)
                 {
-                    // Debug.Log("Axis " + variable.Name);
 
                     // Unregister
                     Button axisButton;
                     if (variable.XAxis)
                     {
                         axisButton = xButton;
-                        // Debug.Log(xButton);
                         xButton.RemoveFromClassList("active");
                         if (xParamClickHandler != null)
                         {
@@ -499,7 +491,6 @@ namespace Astrovisio
                         UnselectAllButtons();
                         paramButton.AddToClassList("active");
                         settingsPanel.AddToClassList("active");
-
 
                         Setting setting = SettingsManager.Instance.GetSetting(Project.Id, currentFile.Id, variable.Name);
                         Debug.LogWarning($"Name: {setting.Name} - Mapping: {setting.Mapping} - ThrMin: {setting.ThrMin} - ThrMax: {setting.ThrMax}");

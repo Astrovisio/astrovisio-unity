@@ -334,7 +334,6 @@ namespace Astrovisio
             {
                 if (!paramRowVisualElement.TryGetValue(variable.Name, out VisualElement row))
                 {
-                    // Debug.LogWarning($"Row not found for param: {paramName}");
                     continue;
                 }
 
@@ -357,7 +356,6 @@ namespace Astrovisio
                     labelChipLetter.text = "Z";
                 }
 
-                // Debug.Log($"Param: {paramName}, X: {param.XAxis}, Y: {param.YAxis}, Z: {param.ZAxis}");
             }
 
             HandleAxisControl();
@@ -381,7 +379,6 @@ namespace Astrovisio
                 {
                     continue;
                 }
-                // Debug.Log("Name: " + variable.Name + " - Selected: " + variable.Selected + " - X: " + variable.XAxis + " - Y: " + variable.YAxis + " - Z: " + variable.ZAxis);
 
                 TemplateContainer row = UIContextSO.sidebarParamRowTemplate.CloneTree();
                 row.Q<VisualElement>("LabelContainer").Q<Label>("LabelParam").text = variable.Name;
@@ -410,13 +407,11 @@ namespace Astrovisio
             }
         }
 
-
         // === Events ===
         private void OnProjectOpened(Project project)
         {
             if (Project.Id != project.Id)
             {
-                // Debug.Log("RETURNED");
                 return;
             }
 
@@ -428,7 +423,6 @@ namespace Astrovisio
         {
             if (Project.Id != project.Id)
             {
-                // Debug.Log("RETURNED");
                 return;
             }
 
@@ -438,7 +432,6 @@ namespace Astrovisio
 
         private void OnFileSelected(Project project, File file)
         {
-            // Debug.Log("I'm: " + Project.Name + " @ " + project.Name + " - " + file.Name);
 
             if (project == null || file == null || project.Id != Project.Id)
             {

@@ -123,7 +123,6 @@ namespace Astrovisio
                 sizeInputFloatField.RegisterValueChangedCallback(evt =>
                 {
                     selectionSize = evt.newValue;
-                    // Debug.Log($"Size changed: {newValue}");
                     SetSelectionSize(selectionSize);
                 });
 
@@ -167,7 +166,6 @@ namespace Astrovisio
 
         private void OnInitializationPerformed()
         {
-            // Debug.Log("OnInitializationPerformed");
             bodyContainer.style.display = DisplayStyle.Flex;
             skeletonContainer.style.display = DisplayStyle.None;
         }
@@ -238,7 +236,6 @@ namespace Astrovisio
 
             _subscribedKDTree = kd;
             _subscribedKDTree.OnSelectionPerformed += OnSelectionPerformed;
-            // Debug.Log("Hook to " + RenderManager.Instance.DataRenderer.GetDataContainer().Project.Name);
         }
 
         private void Unhook()
@@ -248,13 +245,11 @@ namespace Astrovisio
                 return;
             }
             _subscribedKDTree.OnSelectionPerformed -= OnSelectionPerformed;
-            // Debug.Log("Unhook from " + RenderManager.Instance.DataRenderer.GetDataContainer().Project.Name);
             _subscribedKDTree = null;
         }
 
         private void OnSelectionPerformed(float[] obj)
         {
-            // Debug.Log("OnSelectionPerformed " + obj[0] + obj[1]);
 
             DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
 

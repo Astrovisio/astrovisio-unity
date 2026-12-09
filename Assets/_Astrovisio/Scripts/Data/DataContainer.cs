@@ -81,30 +81,20 @@ namespace Astrovisio
             if (Project != null)
                 foreach (Variable variable in File.Variables)
                 {
-                    // Debug.Log(param.Key + " " + param.Value);
                     if (variable.Selected)
                     {
                         if (variable.XAxis)
                         {
-                            // Debug.LogError("@@@ X");
-                            // Debug.LogError(variable.ThrMinSel);
-                            // Debug.LogError(variable.ThrMaxSel);
                             XMinThreshold = (float)(variable.ThrMinSel ?? variable.ThrMin);
                             XMaxThreshold = (float)(variable.ThrMaxSel ?? variable.ThrMax);
                         }
                         else if (variable.YAxis)
                         {
-                            // Debug.LogError("@@@ Y");
-                            // Debug.LogError(variable.ThrMinSel);
-                            // Debug.LogError(variable.ThrMaxSel);
                             YMinThreshold = (float)(variable.ThrMinSel ?? variable.ThrMin);
                             YMaxThreshold = (float)(variable.ThrMaxSel ?? variable.ThrMax);
                         }
                         else if (variable.ZAxis)
                         {
-                            // Debug.LogError("@@@ Z");
-                            // Debug.LogError(variable.ThrMinSel);
-                            // Debug.LogError(variable.ThrMaxSel);
                             ZMinThreshold = (float)(variable.ThrMinSel ?? variable.ThrMin);
                             ZMaxThreshold = (float)(variable.ThrMaxSel ?? variable.ThrMax);
                         }
@@ -130,23 +120,17 @@ namespace Astrovisio
             {
                 if (variable.XAxis)
                 {
-                    // Debug.Log("x: " + variable.Name);
                     XAxisName = variable.Name;
                 }
                 else if (variable.YAxis)
                 {
-                    // Debug.Log("y: " + variable.Name);
                     YAxisName = variable.Name;
                 }
                 else if (variable.ZAxis)
                 {
-                    // Debug.Log("z: " + variable.Name);
                     ZAxisName = variable.Name;
                 }
             }
-            // Debug.Log("XAxisName: " + XAxisName);
-            // Debug.Log("YAxisName: " + YAxisName);
-            // Debug.Log("ZAxisName: " + ZAxisName);
 
             // Started at -1 so an axis that cannot be resolved stays invalid. Leaving
             // them at 0 silently pointed all three axes at the first column, which
@@ -170,9 +154,6 @@ namespace Astrovisio
                     ZAxisIndex = i;
                 }
             }
-            // Debug.Log("XAxisIndex: " + XAxisIndex);
-            // Debug.Log("YAxisIndex: " + YAxisIndex);
-            // Debug.Log("ZAxisIndex: " + ZAxisIndex);
 
             List<string> unresolved = new List<string>();
             if (XAxisIndex < 0) unresolved.Add($"X ('{XAxisName}')");
@@ -189,7 +170,6 @@ namespace Astrovisio
                     + "Make sure each axis variable is selected, then process the file again.");
             }
         }
-
 
         private void InitMinMax()
         {
@@ -218,11 +198,7 @@ namespace Astrovisio
             MaxPoint = max;
             PointCount = DataPack.RowCount;
 
-            // Debug.Log(MinPoint);
-            // Debug.Log(MaxPoint);
-            // Debug.Log(PointCount);
         }
-
 
         private void InitCenter()
         {

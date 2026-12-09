@@ -134,8 +134,6 @@ namespace Astrovisio
                     InvertMapping = false,
                 };
 
-                // Debug.Log(setting.ToString());
-
                 variables.Add(setting);
             }
         }

@@ -76,8 +76,6 @@ namespace Astrovisio
         {
             rootButton = Root.Q<Button>("RootButton");
 
-            // Debug.LogWarning($"{Variable.Name} - {Variable.ThrMin} {Variable.ThrMinSel} - {Variable.ThrMax} {Variable.ThrMaxSel}");
-
             // Name
             nameContainer = Root.Q<VisualElement>("NameContainer");
             nameLabel = nameContainer.Q<Label>("Label");
@@ -145,7 +143,6 @@ namespace Astrovisio
             checkbox?.RegisterValueChangedCallback(evt =>
             {
                 Variable.Selected = evt.newValue;
-                // Debug.Log($"Checkbox toggled for {Variable.Name}: {Variable.Selected}");
                 SetSelected(Variable.Selected);
             });
             SetSelected(Variable.Selected);
@@ -169,7 +166,6 @@ namespace Astrovisio
 
         private void HandleAxisChipClick(Axis axis)
         {
-            // Debug.Log($"[UI] Axis chip clicked: {clickedAxis} for {ParamName}");
 
             switch (axis)
             {
@@ -180,7 +176,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.RemoveFromClassList("active");
                         OnAxisChanged?.Invoke(null, this);
-                        // Debug.Log($"[UI] Deactivating all axis for {ParamName} (axis {clickedAxis} was already active)");
                     }
                     else
                     {
@@ -188,7 +183,6 @@ namespace Astrovisio
                         zChipButton.RemoveFromClassList("active");
                         xChipButton.AddToClassList("active");
                         OnAxisChanged?.Invoke(Axis.X, this);
-                        // Debug.Log($"[UI] Activating axis {clickedAxis} for {ParamName}");
                     }
                     break;
                 case Axis.Y:
@@ -198,7 +192,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.RemoveFromClassList("active");
                         OnAxisChanged?.Invoke(null, this);
-                        // Debug.Log($"[UI] Deactivating all axis for {ParamName} (axis {clickedAxis} was already active)");
                     }
                     else
                     {
@@ -206,7 +199,6 @@ namespace Astrovisio
                         zChipButton.RemoveFromClassList("active");
                         yChipButton.AddToClassList("active");
                         OnAxisChanged?.Invoke(Axis.Y, this);
-                        // Debug.Log($"[UI] Activating axis {clickedAxis} for {ParamName}");
                     }
                     break;
                 case Axis.Z:
@@ -216,7 +208,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.RemoveFromClassList("active");
                         OnAxisChanged?.Invoke(null, this);
-                        // Debug.Log($"[UI] Deactivating all axis for {ParamName} (axis {clickedAxis} was already active)");
                     }
                     else
                     {
@@ -224,7 +215,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.AddToClassList("active");
                         OnAxisChanged?.Invoke(Axis.Z, this);
-                        // Debug.Log($"[UI] Activating axis {clickedAxis} for {ParamName}");
                     }
                     break;
             }
@@ -249,7 +239,6 @@ namespace Astrovisio
                     break;
             }
 
-            // Debug.Log($"[DeselectAxis] Deselected axis {axis} for {ParamName}");
         }
 
         private void InitThresholds()
@@ -302,7 +291,6 @@ namespace Astrovisio
             {
                 OnStateChanged?.Invoke();
             }
-            // Debug.Log(Variable.Name + " " + value);
         }
 
         private double EpsilonFor(double refVal)
@@ -374,7 +362,6 @@ namespace Astrovisio
             UpdateWarningLabel(Threshold.Min);
             UpdateWarningLabel(Threshold.Max);
 
-            // Debug.Log($"[ApplySliderClamped] lowLimit={minMaxSlider.lowLimit}, valueMin={loD} | highLimit={minMaxSlider.highLimit}, valueMax={hiD}");
         }
 
         private void BindSliderToFields()

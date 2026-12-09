@@ -57,7 +57,6 @@ namespace Astrovisio
 
         private void OnContinueClicked()
         {
-            // Debug.Log("OnContinueClicked");
             // The cached project changes only if the server accepts the new values.
             _ = ProjectManager.UpdateProject(projectToEdit.Id, nameTextLabel.value, descriptionTextLabel.value, projectToEdit.Favourite);
             Root.RemoveFromClassList("active");
@@ -66,7 +65,6 @@ namespace Astrovisio
 
         private void OnCancelClicked()
         {
-            // Debug.Log("OnCancelClicked");
             projectToEdit = null;
             Root.RemoveFromClassList("active");
             Dispose();

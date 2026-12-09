@@ -207,7 +207,6 @@ namespace CatalogData
 
                 // Apply scaling from data set space to world space
                 // transform.localScale *= DataMapping.Uniforms.Scale;
-                // Debug.Log($"Scaling from data set space to world space: {ScalingString}");
 
                 UpdateMappingColumns();
                 UpdateMappingValues();
@@ -227,7 +226,6 @@ namespace CatalogData
             _ = kdTreeComponent.Initialize(data, dataCenter);
 
         }
-
 
         public void SetAxisAstrovisio(Astrovisio.Axis axis, string paramName, float thresholdMin, float thresholdMax, ScalingType scalingType)
         {
@@ -302,7 +300,6 @@ namespace CatalogData
             _dataVisibleBuffer.SetData(visibilityArray);
             _catalogMaterial.SetBuffer(_idDataVisible, _dataVisibleBuffer);
         }
-
 
         public float[] GetDataInfo()
         {
@@ -718,7 +715,6 @@ namespace CatalogData
 
         void OnDisable() => ReleaseData();
         void OnDestroy() => ReleaseData();
-
 
     }
 

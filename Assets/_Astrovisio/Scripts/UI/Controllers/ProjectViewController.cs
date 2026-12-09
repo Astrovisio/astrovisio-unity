@@ -145,7 +145,6 @@ namespace Astrovisio
             };
 
             currentFile = (Project.Files != null && Project.Files.Count > 0) ? Project.Files.OrderBy(f => f.Order).FirstOrDefault() : null;
-            // Debug.Log(currentFile.Id + " - " + currentFile.Name);
 
             InitFileContainer();
             InitSaveButton();
@@ -171,7 +170,6 @@ namespace Astrovisio
             {
                 return;
             }
-            // Debug.Log("Is current clicked file processed? " + currentFile.Processed);
 
             // Saves the edits still waiting before reloading, so the reload cannot undo them.
             // Returns null on any API failure, and this method is async void: an unchecked
@@ -197,7 +195,6 @@ namespace Astrovisio
             // {
             //     if (variable.Selected == true)
             //     {
-            //         Debug.LogError($"{variable.Name} - {variable.XAxis} {variable.YAxis} {variable.ZAxis}");
             //     }
             // }
 
@@ -205,7 +202,6 @@ namespace Astrovisio
             InitCheckAllToggle();
             UpdateConfigurationFileLabel();
 
-            // Debug.Log($"[ProjectViewController] Showing file: {currentFile?.Name ?? "none"}");
             ProjectManager.NotifyFileSelected(Project, currentFile);
         }
 
@@ -235,7 +231,6 @@ namespace Astrovisio
                 return;
             }
 
-
             foreach (ParamRowController paramRowController in paramControllers)
             {
                 paramRowController.OnAxisChanged -= HandleOnAxisChanged;
@@ -250,7 +245,6 @@ namespace Astrovisio
                 Debug.LogWarning("No files to display.");
                 return;
             }
-
 
             // Null when the server has no histograms: the rows are then drawn without them.
             int version = ++scrollViewVersion;
@@ -274,7 +268,6 @@ namespace Astrovisio
                 TemplateContainer paramRow = UIManager.GetUIContext().paramRowTemplate.CloneTree();
                 VisualElement nameContainer = paramRow.Q<VisualElement>("NameContainer");
                 nameContainer.Q<Label>("Label").text = variable.Name;
-
 
                 // Histogram
                 List<BinHistogram> binHistogramList = null;
@@ -300,17 +293,14 @@ namespace Astrovisio
             {
                 if (paramController.Variable.XAxis)
                 {
-                    // Debug.Log(paramController.Variable.Name + " is X");
                     selectedAxis[Axis.X] = paramController;
                 }
                 if (paramController.Variable.YAxis)
                 {
-                    // Debug.Log(paramController.Variable.Name + " is Y");
                     selectedAxis[Axis.Y] = paramController;
                 }
                 if (paramController.Variable.ZAxis)
                 {
-                    // Debug.Log(paramController.Variable.Name + " is Z");
                     selectedAxis[Axis.Z] = paramController;
                 }
             }
@@ -318,8 +308,6 @@ namespace Astrovisio
 
         private void HandleOnAxisChanged(Axis? axis, ParamRowController paramRowController)
         {
-            // Debug.LogWarning("HandleOnAxisChanged");
-            // Debug.LogWarning(axis == null);
 
             // File file = ProjectManager.GetFile(Project.Id, paramRowController.File.Id);
             // Variable variableToEdit = file.GetVariable(paramRowController.Variable.Name);
@@ -334,15 +322,12 @@ namespace Astrovisio
                         switch (kvp.Key)
                         {
                             case Axis.X:
-                                // Debug.Log("Axis.X 1");
                                 paramRowController.Variable.XAxis = false;
                                 break;
                             case Axis.Y:
-                                // Debug.Log("Axis.Y 1");
                                 paramRowController.Variable.YAxis = false;
                                 break;
                             case Axis.Z:
-                                // Debug.Log("Axis.Z 1");
                                 paramRowController.Variable.ZAxis = false;
                                 break;
                         }
@@ -355,19 +340,15 @@ namespace Astrovisio
             if (selectedAxis.TryGetValue(axis.Value, out var previous) && previous != paramRowController)
             {
                 previous.DeselectAxis(axis.Value);
-                // Debug.LogWarning(axis.Value);
                 switch (axis.Value)
                 {
                     case Axis.X:
-                        // Debug.Log("Axis.X 2");
                         previous.Variable.XAxis = false;
                         break;
                     case Axis.Y:
-                        // Debug.Log("Axis.Y 2");
                         previous.Variable.YAxis = false;
                         break;
                     case Axis.Z:
-                        // Debug.Log("Axis.Z 2");
                         previous.Variable.ZAxis = false;
                         break;
                 }
@@ -378,19 +359,16 @@ namespace Astrovisio
             switch (axis.Value)
             {
                 case Axis.X:
-                    // Debug.Log("Axis.X 3");
                     paramRowController.Variable.XAxis = true;
                     paramRowController.Variable.YAxis = false;
                     paramRowController.Variable.ZAxis = false;
                     break;
                 case Axis.Y:
-                    // Debug.Log("Axis.Y 3");
                     paramRowController.Variable.XAxis = false;
                     paramRowController.Variable.YAxis = true;
                     paramRowController.Variable.ZAxis = false;
                     break;
                 case Axis.Z:
-                    // Debug.Log("Axis.Z 3");
                     paramRowController.Variable.XAxis = false;
                     paramRowController.Variable.ZAxis = true;
                     paramRowController.Variable.YAxis = false;
@@ -429,8 +407,6 @@ namespace Astrovisio
                 FileInfo fileInfo = new FileInfo(file.Path, file.Name, file.Size);
                 FileState fileState = new FileState(fileInfo, file, file.Processed);
                 projectFilesController.AddFile(fileState);
-                // Debug.Log($"File /// Name: {file.Name} - Processed: {file.Processed}");
-                // Debug.Log($"File added: {fileState.fileInfo.Name} ({fileState.fileInfo.Size} bytes) - {fileState.fileInfo.Path}");
             }
         }
 
@@ -462,7 +438,6 @@ namespace Astrovisio
             {
                 UIManager.SetDeleteProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("DeleteButton clicked");
             });
         }
 
@@ -549,7 +524,6 @@ namespace Astrovisio
 
         private async Task UpdateFileOrderCallback()
         {
-            // Debug.Log("UpdateFileOrderCallback");
 
             List<FileState> uiList = projectFilesController.GetFileList();
             if (Project.Files == null || uiList == null)
@@ -601,7 +575,6 @@ namespace Astrovisio
                 Debug.Log(Project.Files[i].Order + " - " + Project.Files[i].Name);
             }
 
-            // Debug.Log($"Project.Files reordered to match UI order (first {limit} items). Count={original.Count}");
         }
 
         private void OnProjectUpdated(Project project)
@@ -624,7 +597,6 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log($"Project {project.Name}, file {file.Name}, processed {file.Processed}.");
             projectFilesController.SetFileState(file, true);
         }
 
@@ -635,13 +607,10 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log($"Project {project.Name}, file {file.Name}, updated.");
             projectFilesController.SetFileState(file, false);
 
-            // Debug.LogWarning("CHECK ORDER");
             // for (int i = 0; i < Project.Files.Count; i++)
             // {
-            //     Debug.Log(Project.Files[i].Order + " - " + Project.Files[i].Name);
             // }
         }
 

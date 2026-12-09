@@ -142,7 +142,6 @@ namespace Astrovisio
             {
                 UIManager.SetEditProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("EditButton clicked");
             });
         }
 
@@ -152,7 +151,6 @@ namespace Astrovisio
             {
                 UIManager.SetDuplicateProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("DuplicateButton clicked");
             });
         }
 
@@ -162,10 +160,8 @@ namespace Astrovisio
             {
                 UIManager.SetDeleteProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("DeleteButton clicked");
             });
         }
-
 
     }
 

@@ -391,16 +391,10 @@ namespace Astrovisio
             RemoveColormap();
             foreach (Setting setting in settings.Variables)
             {
-                // Debug.LogWarning($"{setting.Name} - {setting.Mapping}");
 
                 if (setting.Name == xAxisName)
                 {
                     ScalingType scalingType = Enum.TryParse<ScalingType>(setting.Scaling, true, out var parsed) ? parsed : ScalingType.Linear;
-                    // Debug.Log(xAxisName);
-                    // Debug.Log(setting.ThrMinSel);
-                    // Debug.Log(setting.ThrMin);
-                    // Debug.Log(setting.ThrMaxSel);
-                    // Debug.Log(setting.ThrMax);
                     SetAxis(
                         Axis.X,
                         xAxisName,
@@ -427,10 +421,6 @@ namespace Astrovisio
                         (float)(setting.ThrMinSel ?? setting.ThrMin),
                         (float)(setting.ThrMaxSel ?? setting.ThrMax),
                         scalingType);
-                }
-                else
-                {
-
                 }
 
                 switch (setting.Mapping)
@@ -474,7 +464,6 @@ namespace Astrovisio
             // Parse scaling string into enum with fallback
             if (!Enum.TryParse(setting.Scaling, ignoreCase: true, out ScalingType scaling))
             {
-                // Debug.LogWarning($"[SetOpacity] Invalid scaling value '{setting.Scaling}'. Using default: {ScalingType.Linear}");
                 scaling = ScalingType.Linear;
             }
 
@@ -520,7 +509,6 @@ namespace Astrovisio
             // Parse scaling string into enum with fallback
             if (!Enum.TryParse(setting.Scaling, ignoreCase: true, out ScalingType scaling))
             {
-                // Debug.LogWarning($"[SetColormap] Invalid scaling value '{setting.Scaling}'. Using default: {ScalingType.Linear}");
                 scaling = ScalingType.Linear;
             }
 
@@ -555,7 +543,6 @@ namespace Astrovisio
 
         public void SetAxis(Axis axis, string paramName, float thresholdMin, float thresholdMax, ScalingType scalingType)
         {
-            // Debug.Log($"{paramName}, {thresholdMin}, {thresholdMax}, {scalingType}");
             RenderManager.Instance.DataRenderer?.SetAxisAstrovisio(axis, paramName, thresholdMin, thresholdMax, scalingType);
         }
 

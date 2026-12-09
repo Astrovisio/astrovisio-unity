@@ -79,7 +79,6 @@ namespace Astrovisio
 
         private void OnSearchValueChanged(string newValue)
         {
-            // Debug.Log("Search updated: " + newValue);
             SearchValueChanged?.Invoke(newValue);
         }
 
@@ -114,8 +113,6 @@ namespace Astrovisio
                     continue;
                 }
 
-                // Debug.Log("Checking project " + project.Name);
-
                 TemplateContainer favouriteProjectTemplate = UIContextSO.favouriteProjectButton.CloneTree();
 
                 Button favouriteButton = favouriteProjectTemplate.Q<Button>();
@@ -135,28 +132,23 @@ namespace Astrovisio
             }
         }
 
-
         private void OnProjectUpdated(Project project)
         {
-            // Debug.Log("OnProjectUpdated");
             UpdateFavouriteScrollView();
         }
 
         private void OnProjectCreated(Project project)
         {
-            // Debug.Log("OnProjectCreated");
             UpdateFavouriteScrollView();
         }
 
         private void OnProjectFetched(List<Project> list)
         {
-            // Debug.Log("OnProjectFetched");
             UpdateFavouriteScrollView();
         }
 
         private void OnProjectDeleted(Project project)
         {
-            // Debug.Log("OnProjectDeleted");
             UpdateFavouriteScrollView();
         }
 

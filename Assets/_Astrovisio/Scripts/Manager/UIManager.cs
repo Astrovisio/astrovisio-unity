@@ -201,11 +201,8 @@ namespace Astrovisio
 
             if (picked == null)
             {
-                // Debug.Log("No UI");
                 return false;
             }
-
-            // Debug.Log($"UI: {picked.name}, pickingMode: {picked.pickingMode}, visibility: {picked.resolvedStyle.visibility}, display: {picked.resolvedStyle.display}");
 
             while (picked != null)
             {
@@ -288,7 +285,6 @@ namespace Astrovisio
                 loaderView.RemoveFromClassList("active");
             }
 
-            // Debug.Log("SetLoadingView: " + state);
         }
 
         public static void SetLoadingView(bool active)
@@ -352,7 +348,6 @@ namespace Astrovisio
 
         public void SetEditProject(Project project)
         {
-            // Debug.Log("SetEditProject");
             VisualElement root = uiDocument.rootVisualElement;
             VisualElement editProjectView = root.Q<VisualElement>("EditProjectView");
             Label titleLabel = editProjectView.Q<Label>("TitleLabel");
@@ -365,7 +360,6 @@ namespace Astrovisio
 
         public void SetDuplicateProject(Project project)
         {
-            // Debug.Log("SetDuplicateProject");
             VisualElement root = uiDocument.rootVisualElement;
             VisualElement duplicateProjectView = root.Q<VisualElement>("EditProjectView");
             Label titleLabel = duplicateProjectView.Q<Label>("TitleLabel");
@@ -374,7 +368,6 @@ namespace Astrovisio
             editProjectViewController.Dispose();
             duplicateProjectViewController.SetProjectToDuplicate(project);
             duplicateProjectView.AddToClassList("active");
-            // Debug.Log("End SetDuplicateProject");
         }
 
         public void SetDeleteProject(Project project)

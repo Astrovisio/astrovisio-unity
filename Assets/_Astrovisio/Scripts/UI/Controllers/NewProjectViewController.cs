@@ -176,7 +176,6 @@ namespace Astrovisio
                     System.IO.FileInfo sysInfo = new System.IO.FileInfo(path);
                     FileInfo fileInfo = new FileInfo(path, sysInfo.Name, sysInfo.Length);
                     newProjectfilesController.AddFile(fileInfo);
-                    // Debug.Log($"File added: {fileInfo.name} ({fileInfo.size} bytes) - {fileInfo.path}");
                 }
             }
 
@@ -215,7 +214,6 @@ namespace Astrovisio
 
         private async Task OnContinueClicked()
         {
-            // Debug.LogWarning("OnContinueClicked()");
             string name = projectNameField?.value ?? "<empty>";
             string description = projectDescriptionField?.value ?? "<empty>";
             string[] paths = newProjectfilesController.Items
@@ -239,7 +237,6 @@ namespace Astrovisio
                 throw;
             }
         }
-
 
         private void OnCancelClicked()
         {

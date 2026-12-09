@@ -68,7 +68,6 @@ namespace Astrovisio
 
         private void OnSearchValueChanged(string obj)
         {
-            // Debug.Log(obj);
             isSearching = obj.Length > 0;
             searchValue = obj;
             UpdateHomeView();
@@ -131,7 +130,6 @@ namespace Astrovisio
             {
                 TemplateContainer projectRow = UIContextSO.projectRowTemplate.CloneTree();
 
-                // Debug.Log("AddProjectRows " + project.Name + " " + project.Id);
                 ProjectRowController projectRowController = new ProjectRowController(ProjectManager, UIManager, project, projectRow);
                 projectControllers[project.Id] = projectRowController;
 
@@ -157,7 +155,6 @@ namespace Astrovisio
 
             DateTime now = DateTime.UtcNow;
             List<Project> projectList = ProjectManager.GetProjectList();
-            // Debug.Log(string.Join(", ", projectList.Select(p => p.Name)));
             // projectList = projectManager.GetFakeProjectList();
 
             // UnityEngine.Debug.Log(projectList.Count);
@@ -211,7 +208,6 @@ namespace Astrovisio
 
             // foreach (var project in filteredProjects)
             // {
-            //     Debug.Log(project.Name);
             // }
 
             AddProjectRows(projectScrollView, filteredProjects, "");

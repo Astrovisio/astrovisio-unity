@@ -128,7 +128,6 @@ namespace Astrovisio
 
             listView.itemIndexChanged += (oldIndex, newIndex) =>
             {
-                // Debug.Log("itemIndexChanged");
                 onUpdateAction?.Invoke();
                 listView.RefreshItems();
                 // PrintListView();
@@ -140,7 +139,6 @@ namespace Astrovisio
             fileList.Add(entry);
             Refresh();
         }
-
 
         public void RemoveFile(FileInfo entry)
         {

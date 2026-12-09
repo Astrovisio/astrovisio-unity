@@ -183,7 +183,6 @@ namespace Astrovisio
             if (projectViewControllerDictionary.TryGetValue(project.Id, out var existingController))
             {
                 existingController.Root.style.display = DisplayStyle.Flex;
-                // Debug.Log("Existing controller for " + project.Name);
                 return;
             }
 
@@ -198,7 +197,6 @@ namespace Astrovisio
                 projectViewInstance,
                 project);
             projectViewControllerDictionary[project.Id] = newProjectViewController;
-            // Debug.Log("Created new controller for " + project.Name);
         }
 
         private void OnProjectUnselected()

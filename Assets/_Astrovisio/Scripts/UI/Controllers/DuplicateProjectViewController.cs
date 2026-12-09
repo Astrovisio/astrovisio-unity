@@ -57,7 +57,6 @@ namespace Astrovisio
 
         private void OnContinueClicked()
         {
-            // Debug.Log("OnContinueClicked");
             _ = ProjectManager.DuplicateProject(nameTextLabel.value, descriptionTextLabel.value, projectToDuplicate);
             Root.RemoveFromClassList("active");
             Dispose();
@@ -65,7 +64,6 @@ namespace Astrovisio
 
         private void OnCancelClicked()
         {
-            // Debug.Log("OnCancelClicked");
             projectToDuplicate = null;
             Root.RemoveFromClassList("active");
             Dispose();

@@ -82,7 +82,6 @@ namespace Astrovisio
 
         public void SetBarProgress(float value, string text, bool visibility)
         {
-            // Debug.Log("SetBarProgress");
             loadingBarMessage.text = text;
             loadingBar.maxValue = value;
             SetBarVisibility(visibility);

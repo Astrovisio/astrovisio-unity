@@ -47,7 +47,6 @@ namespace Astrovisio
 
         public void SetBackgroundVisibility(bool state)
         {
-            // Debug.Log("SetBackgroundVisibility");
             if (state)
             {
                 mainViewRoot.AddToClassList("active");
@@ -60,7 +59,6 @@ namespace Astrovisio
 
         public void SetHeaderVisibility(bool state)
         {
-            // Debug.Log("SetHeaderVisibility");
             if (state)
             {
                 header.style.visibility = Visibility.Visible;
@@ -73,7 +71,6 @@ namespace Astrovisio
 
         public void SetSideVisibility(bool state)
         {
-            // Debug.Log("SetSideVisibility");
             if (state)
             {
                 side.style.visibility = Visibility.Visible;
@@ -86,7 +83,6 @@ namespace Astrovisio
 
         public void SetContentVisibility(bool state)
         {
-            // Debug.Log("SetContentVisibility");
             if (state)
             {
                 content.style.visibility = Visibility.Visible;

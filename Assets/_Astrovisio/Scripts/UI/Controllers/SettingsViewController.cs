@@ -224,7 +224,6 @@ namespace Astrovisio
                             bool selectionState = inspectorSettingController.GetState();
                             bool newSelectionState = !selectionState;
                             inspectorSettingController.SetInspectorState(newSelectionState);
-                            // Debug.Log("buttonAction.Name == Inspector -> " + newSelectionState);
                         }
 
                         // Noise Button
@@ -239,7 +238,6 @@ namespace Astrovisio
                         {
                             bool hideUIState = hideUIController.GetState();
                             buttonAction.SetIconState(hideUIState);
-                            // Debug.Log("Setting -> " + hideUIState);
                         }
 
                         // AxesGizmo Button
@@ -247,7 +245,6 @@ namespace Astrovisio
                         {
                             bool axesGizmoState = axesGizmoController.GetState();
                             buttonAction.SetIconState(axesGizmoState);
-                            // Debug.Log("Setting -> " + axesGizmoState);
                         }
                     }
                     else
@@ -303,7 +300,6 @@ namespace Astrovisio
                     if (buttonAction.Name == "Inspector")
                     {
                         inspectorSettingController.SetInspectorState(false);
-                        // Debug.Log("buttonAction.Name == Inspector -> " + newSelectionState);
                     }
 
                     // Noise Button

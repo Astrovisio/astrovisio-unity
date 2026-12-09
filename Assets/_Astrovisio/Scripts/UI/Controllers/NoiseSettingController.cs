@@ -124,7 +124,6 @@ namespace Astrovisio
 
         private void HandleOnPointerUp(PointerCaptureOutEvent evt)
         {
-            // Debug.Log("HandleOnPointerUp");
             UpdateSettings();
         }
 

@@ -155,7 +155,6 @@ namespace Astrovisio
 
         private IEnumerator StartDebugXR()
         {
-            // Debug.Log("[VRManager] Initializing XR...");
             yield return XRGeneralSettings.Instance.Manager.InitializeLoader();
 
             if (XRGeneralSettings.Instance.Manager.activeLoader == null)
@@ -272,7 +271,6 @@ namespace Astrovisio
         {
             KDTreeComponent kdTreeComponent = FindAnyObjectByType<KDTreeComponent>();
             CameraTarget cameraTarget = FindAnyObjectByType<CameraTarget>();
-
 
             if (kdTreeComponent != null)
             {
