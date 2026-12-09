@@ -79,13 +79,35 @@ namespace Astrovisio
         public bool IsRunning { get; private set; }
         public bool CancelRequested { get; private set; }
         public int TotalFiles { get; private set; }
-        public int SavedCount { get; private set; }
-        public int ProcessedCount { get; private set; }
-        public int FailedCount { get; private set; }
         public int InFlightCount { get; private set; }
         public string LastError { get; private set; }
         public string ReportPath { get; private set; }
 
+        /// <summary>One entry per file of the run; null for a file not finished yet.</summary>
+        public IReadOnlyList<FileReport> Reports => reports ?? Array.Empty<FileReport>();
+
+        public int DoneCount => CountReports(r => true);
+        public int MissingParamsCount => CountReports(r => r.MissingParams.Count > 0);
+
+        public int Count(FileOutcome outcome)
+        {
+            return CountReports(r => r.Outcome == outcome);
+        }
+
+        private int CountReports(Predicate<FileReport> match)
+        {
+            int count = 0;
+            foreach (FileReport report in Reports)
+            {
+                if (report != null && match(report))
+                {
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        private FileReport[] reports;
         private CancellationTokenSource cancellation;
 
         /// <summary>
@@ -156,8 +178,6 @@ namespace Astrovisio
 
             ResetProgress(files.Count);
 
-            FileReport[] reports = new FileReport[files.Count];
-
             // Fixed pool of workers pulling from a shared index. Everything stays on the Unity
             // main thread (UnityWebRequest requires it), so the counters need no locking.
             int nextIndex = 0;
@@ -207,6 +227,10 @@ namespace Astrovisio
                 IsRunning = false;
             }
 
+            // The saves marked every file unprocessed locally and nothing read the jobs' outcome
+            // back: reload so the app shows what the server now has.
+            await projectManager.RefreshProject(project.Id);
+
             LogAndWriteReport(project, reports);
         }
 
@@ -217,9 +241,7 @@ namespace Astrovisio
             cancellation?.Dispose();
             cancellation = new CancellationTokenSource();
             TotalFiles = fileCount;
-            SavedCount = 0;
-            ProcessedCount = 0;
-            FailedCount = 0;
+            reports = new FileReport[fileCount];
             InFlightCount = 0;
             LastError = null;
             ReportPath = null;
@@ -240,8 +262,13 @@ namespace Astrovisio
 
             try
             {
-                ApplyAxes(file, report);
-                await projectManager.UpdateFile(project.Id, file);
+                if (!ApplyAxes(file, report))
+                {
+                    return report;
+                }
+
+                // Throws on failure: going on would patch the old render rows and report OK.
+                await projectManager.SaveFileOrThrow(project.Id, file);
 
                 Settings settings = await EnsureRenderSettings(project.Id, file, report);
                 if (settings == null)
@@ -255,7 +282,6 @@ namespace Astrovisio
                 await SettingsManager.Instance.UpdateSettings(project.Id, file.Id, settings);
 
                 report.Saved = true;
-                SavedCount++;
 
                 if (waitForProcessing && report.JobId.HasValue)
                 {
@@ -274,7 +300,6 @@ namespace Astrovisio
         {
             report.Error = message;
             LastError = $"{report.FileName}: {message}";
-            FailedCount++;
             Debug.LogError($"[BotManager] '{report.FileName}' failed: {message}");
         }
 
@@ -294,7 +319,6 @@ namespace Astrovisio
                     cancellation.Token);
 
                 report.Processed = true;
-                ProcessedCount++;
             }
             catch (OperationCanceledException)
             {
@@ -310,11 +334,25 @@ namespace Astrovisio
         /// Selects every variable, resets the axes and re-assigns them by name.
         /// Processing thresholds are opened to the full range of each variable.
         /// </summary>
-        private void ApplyAxes(File file, FileReport report)
+        /// <returns>
+        /// False, with the file failed and left untouched, when an axis variable is missing:
+        /// such a file cannot be rendered, so it is neither saved nor processed.
+        /// </returns>
+        private bool ApplyAxes(File file, FileReport report)
         {
-            bool xFound = false;
-            bool yFound = false;
-            bool zFound = false;
+            foreach ((string axis, string name) in new[] { ("x", xParamName), ("y", yParamName), ("z", zParamName) })
+            {
+                if (file.Variables.Find(v => v.Name == name) == null)
+                {
+                    report.MissingParams.Add($"{axis} axis '{name}'");
+                }
+            }
+
+            if (report.MissingParams.Count > 0)
+            {
+                Fail(report, $"missing {string.Join(", ", report.MissingParams)}: not renderable, left unprocessed.");
+                return false;
+            }
 
             foreach (Variable variable in file.Variables)
             {
@@ -324,29 +362,15 @@ namespace Astrovisio
                 variable.YAxis = false;
                 variable.ZAxis = false;
 
-                if (variable.Name == xParamName)
-                {
-                    variable.XAxis = true;
-                    xFound = true;
-                }
-                else if (variable.Name == yParamName)
-                {
-                    variable.YAxis = true;
-                    yFound = true;
-                }
-                else if (variable.Name == zParamName)
-                {
-                    variable.ZAxis = true;
-                    zFound = true;
-                }
+                variable.XAxis = variable.Name == xParamName;
+                variable.YAxis = !variable.XAxis && variable.Name == yParamName;
+                variable.ZAxis = !variable.XAxis && !variable.YAxis && variable.Name == zParamName;
 
                 variable.ThrMinSel = variable.ThrMin;
                 variable.ThrMaxSel = variable.ThrMax;
             }
 
-            if (!xFound) report.AddWarning($"x axis variable '{xParamName}' not found.");
-            if (!yFound) report.AddWarning($"y axis variable '{yParamName}' not found.");
-            if (!zFound) report.AddWarning($"z axis variable '{zParamName}' not found.");
+            return true;
         }
 
         /// <summary>
@@ -360,7 +384,9 @@ namespace Astrovisio
         /// </remarks>
         private async Task<Settings> EnsureRenderSettings(int projectId, File file, FileReport report)
         {
-            Settings settings = await TryGetSettings(projectId, file);
+            // Only a processed file can skip processing: render rows can outlive a job that
+            // failed after creating them, and the file would then be reported OK unprocessed.
+            Settings settings = file.Processed ? await TryGetSettings(projectId, file) : null;
 
             if (HasVariables(settings))
             {
@@ -404,7 +430,7 @@ namespace Astrovisio
                 setting.Mapping = null;
             }
 
-            Setting colormapSetting = ResolveSetting(settings, colormapParamName, report);
+            Setting colormapSetting = ResolveSetting(settings, colormapParamName, "colormap", report);
             if (colormapSetting != null)
             {
                 colormapSetting.Mapping = ColormapMapping;
@@ -415,7 +441,7 @@ namespace Astrovisio
                 colormapSetting.ThrMaxSel = colormapParamMax;
             }
 
-            Setting opacitySetting = ResolveSetting(settings, opacityParamName, report);
+            Setting opacitySetting = ResolveSetting(settings, opacityParamName, "opacity", report);
             if (opacitySetting != null)
             {
                 opacitySetting.Mapping = OpacityMapping;
@@ -433,7 +459,7 @@ namespace Astrovisio
         /// leaving the file saved without that mapping - when there is none: a name the server did
         /// not return has no render row behind it, and PUT .../render answers 500 on those.
         /// </summary>
-        private static Setting ResolveSetting(Settings settings, string paramName, FileReport report)
+        private static Setting ResolveSetting(Settings settings, string paramName, string role, FileReport report)
         {
             if (string.IsNullOrEmpty(paramName))
             {
@@ -448,63 +474,90 @@ namespace Astrovisio
                 }
             }
 
-            report.AddWarning($"'{paramName}' has no render settings on the server, mapping skipped.");
+            report.MissingParams.Add($"{role} '{paramName}'");
+            report.AddWarning($"no '{paramName}', {role} mapping skipped.");
             return null;
         }
 
-        private void LogAndWriteReport(Project project, FileReport[] reports)
+        private static readonly (FileOutcome outcome, string title)[] OutcomeSections =
         {
-            int ok = 0;
-            int failed = 0;
-            int warned = 0;
+            (FileOutcome.Failed, "Failed"),
+            (FileOutcome.JobNotAwaited, "Job started, not awaited"),
+            (FileOutcome.ProcessedNow, "Processed now"),
+            (FileOutcome.AlreadyProcessed, "Already processed"),
+        };
+
+        private void LogAndWriteReport(Project project, IReadOnlyList<FileReport> reports)
+        {
+            string headline = CancelRequested ? "AutoProcessFiles cancelled" : "AutoProcessFiles completed";
+            string summary =
+                $"[BotManager] {headline} - '{project.Name}', {DoneCount}/{TotalFiles} files: " +
+                $"{Count(FileOutcome.ProcessedNow)} processed now, " +
+                $"{Count(FileOutcome.AlreadyProcessed)} already processed, " +
+                $"{Count(FileOutcome.JobNotAwaited)} job not awaited, " +
+                $"{Count(FileOutcome.Failed)} failed, " +
+                $"{MissingParamsCount} with missing parameters.";
 
             StringBuilder builder = new StringBuilder();
-            builder.AppendLine($"AutoProcessFiles - project '{project.Name}' (id {project.Id}) - {reports.Length} files");
-            builder.AppendLine();
+            builder.AppendLine(summary);
 
+            // One section per outcome, every file listed.
+            foreach ((FileOutcome outcome, string title) in OutcomeSections)
+            {
+                List<FileReport> section = new List<FileReport>();
+                foreach (FileReport report in reports)
+                {
+                    if (report != null && report.Outcome == outcome)
+                    {
+                        section.Add(report);
+                    }
+                }
+
+                builder.AppendLine();
+                builder.AppendLine($"== {title} ({section.Count}) ==");
+                foreach (FileReport report in section)
+                {
+                    builder.AppendLine(report.ToLine());
+                }
+            }
+
+            int notRun = 0;
             foreach (FileReport report in reports)
             {
                 if (report == null)
                 {
-                    failed++;
-                    builder.AppendLine("[FAIL] <not run>");
-                    continue;
+                    notRun++;
                 }
-
-                if (report.Error != null)
-                {
-                    failed++;
-                }
-                else
-                {
-                    ok++;
-                }
-
-                if (report.Warnings.Count > 0)
-                {
-                    warned++;
-                }
-
-                builder.AppendLine(report.ToLine());
+            }
+            if (notRun > 0)
+            {
+                builder.AppendLine();
+                builder.AppendLine($"== Not run, cancelled ({notRun}) ==");
             }
 
-            string headline = CancelRequested ? "AutoProcessFiles cancelled" : "AutoProcessFiles completed";
-            string processing = waitForProcessing
-                ? $" Processing: {ProcessedCount}/{TotalFiles} jobs done."
-                : " Processing jobs were left running on the server.";
+            builder.AppendLine();
+            builder.AppendLine($"== Missing parameters ({MissingParamsCount}) ==");
+            foreach (FileReport report in reports)
+            {
+                if (report != null && report.MissingParams.Count > 0)
+                {
+                    builder.AppendLine($"{report.FileName}: {string.Join(", ", report.MissingParams)}");
+                }
+            }
 
-            string summary = $"[BotManager] {headline}: {ok} ok, {failed} failed, {warned} with warnings.{processing}";
+            bool anyIssue = false;
+            foreach (FileReport report in reports)
+            {
+                if (report != null && report.NeedsAttention)
+                {
+                    anyIssue = true;
+                    Debug.LogWarning($"[BotManager] {report.ToLine()}");
+                }
+            }
 
-            if (failed > 0)
+            if (anyIssue || notRun > 0)
             {
                 Debug.LogWarning(summary);
-                foreach (FileReport report in reports)
-                {
-                    if (report != null && report.Error != null)
-                    {
-                        Debug.LogWarning($"[BotManager] FAILED '{report.FileName}': {report.Error}");
-                    }
-                }
             }
             else
             {
@@ -512,7 +565,6 @@ namespace Astrovisio
             }
 
             string path = System.IO.Path.Combine(Application.persistentDataPath, ReportFileName);
-
             try
             {
                 System.IO.File.WriteAllText(path, builder.ToString());
@@ -525,10 +577,23 @@ namespace Astrovisio
             }
         }
 
-        private class FileReport
+        public enum FileOutcome
+        {
+            /// <summary>Its processing job ran and finished.</summary>
+            ProcessedNow,
+            /// <summary>Already processed with this configuration: no job needed.</summary>
+            AlreadyProcessed,
+            /// <summary>A job was started but not waited for (waiting off, or cancelled).</summary>
+            JobNotAwaited,
+            Failed
+        }
+
+        public class FileReport
         {
             public readonly string FileName;
             public readonly List<string> Warnings = new();
+            /// <summary>Configured parameter names the file does not have, e.g. "colormap 'vel-0'".</summary>
+            public readonly List<string> MissingParams = new();
             public string Error;
             public bool Saved;
             public bool Processed;
@@ -540,6 +605,20 @@ namespace Astrovisio
                 FileName = fileName;
             }
 
+            public FileOutcome Outcome
+            {
+                get
+                {
+                    if (Error != null) return FileOutcome.Failed;
+                    if (Processed) return FileOutcome.ProcessedNow;
+                    if (JobId.HasValue) return FileOutcome.JobNotAwaited;
+                    return FileOutcome.AlreadyProcessed;
+                }
+            }
+
+            /// <summary>Failed, or saved with warnings (e.g. a mapping parameter missing).</summary>
+            public bool NeedsAttention => Outcome == FileOutcome.Failed || Warnings.Count > 0;
+
             public void AddWarning(string warning)
             {
                 Warnings.Add(warning);
@@ -547,7 +626,7 @@ namespace Astrovisio
 
             public string ToLine()
             {
-                string status = Error != null ? "FAIL" : (Warnings.Count > 0 ? "WARN" : " OK ");
+                string status = Outcome == FileOutcome.Failed ? "FAIL" : (Warnings.Count > 0 ? "WARN" : " OK ");
                 string job = JobId.HasValue
                     ? $" job {JobId} {(Processed ? "done" : $"{JobProgress:P0}")}"
                     : " no job";
@@ -557,6 +636,7 @@ namespace Astrovisio
                     : $"[{status}] {FileName} -{job} - {detail}";
             }
         }
+
     }
 
 #if UNITY_EDITOR
@@ -565,9 +645,9 @@ namespace Astrovisio
     public class BotManagerEditor : Editor
     {
         private bool _isRunning;
+        private bool _showIssues = true;
+        private Vector2 _issuesScroll;
 
-        // The batch mutates its counters outside of any inspector event, so the panel has to
-        // redraw on its own or it would sit frozen for the whole run.
         public override bool RequiresConstantRepaint()
         {
             return Application.isPlaying && ((BotManager)target).IsRunning;
@@ -601,7 +681,7 @@ namespace Astrovisio
             DrawStatus(botManager);
         }
 
-        private static void DrawStatus(BotManager botManager)
+        private void DrawStatus(BotManager botManager)
         {
             if (botManager.TotalFiles == 0)
             {
@@ -612,10 +692,7 @@ namespace Astrovisio
             GUILayout.Label("Status", EditorStyles.boldLabel);
 
             int total = botManager.TotalFiles;
-            int saved = botManager.SavedCount;
-            int processed = botManager.ProcessedCount;
-            int failed = botManager.FailedCount;
-
+            int done = botManager.DoneCount;
             string state = botManager.IsRunning
                 ? (botManager.CancelRequested ? "Stopping..." : "Running")
                 : "Idle";
@@ -625,29 +702,59 @@ namespace Astrovisio
                 EditorGUILayout.LabelField("State", state);
                 EditorGUILayout.LabelField("Files in flight", botManager.InFlightCount.ToString());
 
-                Rect savedRect = EditorGUILayout.GetControlRect();
-                EditorGUI.ProgressBar(savedRect, total == 0 ? 0f : (float)saved / total, $"Params saved  {saved} / {total}");
+                Rect doneRect = EditorGUILayout.GetControlRect();
+                EditorGUI.ProgressBar(doneRect, (float)done / total, $"Files done  {done} / {total}");
 
-                Rect processedRect = EditorGUILayout.GetControlRect();
-                EditorGUI.ProgressBar(processedRect, total == 0 ? 0f : (float)processed / total, $"Jobs done  {processed} / {total}");
+                EditorGUILayout.LabelField("Processed now", botManager.Count(BotManager.FileOutcome.ProcessedNow).ToString());
+                EditorGUILayout.LabelField("Already processed", botManager.Count(BotManager.FileOutcome.AlreadyProcessed).ToString());
+                EditorGUILayout.LabelField("Job not awaited", botManager.Count(BotManager.FileOutcome.JobNotAwaited).ToString());
+                EditorGUILayout.LabelField("Failed", botManager.Count(BotManager.FileOutcome.Failed).ToString());
+                EditorGUILayout.LabelField("Missing parameters", botManager.MissingParamsCount.ToString());
 
-                EditorGUILayout.LabelField("Failed", failed.ToString());
-
-                if (!string.IsNullOrEmpty(botManager.LastError))
-                {
-                    EditorGUILayout.HelpBox($"Last error - {botManager.LastError}", MessageType.Warning);
-                }
+                DrawIssues(botManager);
 
                 if (!string.IsNullOrEmpty(botManager.ReportPath))
                 {
                     EditorGUILayout.LabelField("Report", botManager.ReportPath);
-
                     if (GUILayout.Button("Open report"))
                     {
                         EditorUtility.RevealInFinder(botManager.ReportPath);
                     }
                 }
             }
+        }
+
+        /// <summary>Only the files that need a look: failed, or saved with warnings.</summary>
+        private void DrawIssues(BotManager botManager)
+        {
+            List<BotManager.FileReport> issues = new List<BotManager.FileReport>();
+            foreach (BotManager.FileReport report in botManager.Reports)
+            {
+                if (report != null && report.NeedsAttention)
+                {
+                    issues.Add(report);
+                }
+            }
+
+            if (issues.Count == 0)
+            {
+                return;
+            }
+
+            _showIssues = EditorGUILayout.Foldout(_showIssues, $"To check ({issues.Count})", true);
+            if (!_showIssues)
+            {
+                return;
+            }
+
+            _issuesScroll = EditorGUILayout.BeginScrollView(_issuesScroll, GUILayout.MaxHeight(200));
+            foreach (BotManager.FileReport report in issues)
+            {
+                bool failed = report.Outcome == BotManager.FileOutcome.Failed;
+                string detail = failed ? report.Error : string.Join(" | ", report.Warnings);
+                EditorGUILayout.HelpBox($"{report.FileName}\n{detail}", failed ? MessageType.Error : MessageType.Warning);
+            }
+            EditorGUILayout.EndScrollView();
         }
 
         private async Task RunAutoProcessFiles(BotManager botManager)
@@ -670,4 +777,5 @@ namespace Astrovisio
     }
 
 #endif
+
 }

@@ -448,6 +448,15 @@ namespace Astrovisio
 			}
 		}
 
+		/// <summary>
+		/// Like <see cref="UpdateFile"/>, but throws when the server refuses the save, for callers
+		/// that must stop on a failure (batch processing) rather than show a toast and go on.
+		/// </summary>
+		public Task SaveFileOrThrow(int projectId, File file)
+		{
+			return Store.SaveAsync(projectId, file ?? throw new ArgumentNullException(nameof(file)));
+		}
+
 		/// <returns>The new file, or null when it could not be added.</returns>
 		public async Task<File> AddFile(int projectId, string path)
 		{
