@@ -4,678 +4,358 @@
  *
  * This file is part of the Astrovisio project.
  *
- * Astrovisio is free software: you can redistribute it and/or modify it under the terms 
- * of the GNU Lesser General Public License (LGPL) as published by the Free Software 
+ * Astrovisio is free software: you can redistribute it and/or modify it under the terms
+ * of the GNU Lesser General Public License (LGPL) as published by the Free Software
  * Foundation, either version 3 of the License, or (at your option) any later version.
  *
- * Astrovisio is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; 
- * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR 
+ * Astrovisio is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
  * PURPOSE. See the GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public License along with 
+ * You should have received a copy of the GNU Lesser General Public License along with
  * Astrovisio in the LICENSE file. If not, see <https://www.gnu.org/licenses/>.
  *
  */
 
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
+using Newtonsoft.Json;
 using UnityEngine;
 using UnityEngine.Networking;
-using Newtonsoft.Json;
-using System.Text;
-using MessagePack;
-using System.IO;
 
 namespace Astrovisio
 {
-
+    /// <summary>
+    /// Client of the Astrovisio backend. Every call returns the parsed answer or throws an
+    /// <see cref="ApiException"/> whose message can be shown to the user.
+    /// </summary>
+    /// <remarks>
+    /// Main thread only: UnityWebRequest has to be created and polled there.
+    /// </remarks>
     public class APIManager : MonoBehaviour
     {
-        public static APIManager Instance;
+        private const string JobDone = "done";
+        private const string JobError = "error";
+        private const int MaxJobPollFailures = 10;
+        private const int JobResultAttempts = 3;
+        private const int JobResultRetryDelayMs = 2000;
+        private const int MaxErrorBodyLength = 500;
 
-        private void Awake()
+        /// <summary>
+        /// Whole-request budget for a processed-file download, in seconds.
+        /// </summary>
+        /// <remarks>
+        /// UnityWebRequest.timeout caps the entire request, body included, not just
+        /// the connect or idle phase. A multi-hundred-megabyte payload over a slow
+        /// volume needs minutes, so a small value here aborts every large download.
+        /// </remarks>
+        private const int DownloadTimeoutSeconds = 600;
+
+        private static readonly JsonSerializerSettings OmitNulls = new JsonSerializerSettings
         {
-            if (Instance == null)
+            NullValueHandling = NullValueHandling.Ignore
+        };
+
+        // === Projects ===
+
+        public Task<List<Project>> ReadProjects()
+        {
+            return SendJson<List<Project>>(UnityWebRequest.kHttpVerbGET, APIEndpoints.GetProjects());
+        }
+
+        public Task<Project> ReadProject(int projectId)
+        {
+            return SendJson<Project>(UnityWebRequest.kHttpVerbGET, APIEndpoints.GetProject(projectId));
+        }
+
+        public Task<Project> CreateProject(CreateProjectRequest request)
+        {
+            return SendJson<Project>(UnityWebRequest.kHttpVerbPOST, APIEndpoints.CreateProject(), JsonConvert.SerializeObject(request));
+        }
+
+        /// <remarks>Given an <see cref="UpdateProjectOrderedRequest"/>, it also reorders the files.</remarks>
+        public Task<Project> UpdateProject(int projectId, UpdateProjectRequest request)
+        {
+            return SendJson<Project>(UnityWebRequest.kHttpVerbPUT, APIEndpoints.UpdateProject(projectId), JsonConvert.SerializeObject(request));
+        }
+
+        public Task<Project> DuplicateProject(int projectId, DuplicateProjectRequest request)
+        {
+            return SendJson<Project>(UnityWebRequest.kHttpVerbPOST, APIEndpoints.DuplicateProject(projectId), JsonConvert.SerializeObject(request));
+        }
+
+        public Task DeleteProject(int projectId)
+        {
+            return Send(UnityWebRequest.kHttpVerbDELETE, APIEndpoints.DeleteProject(projectId));
+        }
+
+        /// <summary>Sets the project's files to exactly the given paths.</summary>
+        public Task<Project> ReplaceProjectFiles(int projectId, ReplaceProjectFilesRequest request)
+        {
+            return SendJson<Project>(UnityWebRequest.kHttpVerbPUT, APIEndpoints.UpdateProjectFiles(projectId), JsonConvert.SerializeObject(request));
+        }
+
+        // === Files ===
+
+        /// <remarks>
+        /// The server drops the file's processed result and render settings on every update.
+        /// The request is serialized before this returns, so later edits do not leak into it.
+        /// </remarks>
+        public Task<File> UpdateFile(int projectId, int fileId, UpdateFileRequest request)
+        {
+            return SendJson<File>(UnityWebRequest.kHttpVerbPUT, APIEndpoints.UpdateFile(projectId, fileId), JsonConvert.SerializeObject(request));
+        }
+
+        public Task<FileHistogram> GetHistogram(int projectId, int fileId)
+        {
+            return SendJson<FileHistogram>(UnityWebRequest.kHttpVerbGET, APIEndpoints.GetHistogram(projectId, fileId));
+        }
+
+        /// <summary>Downloads the dataset of a file the server has already processed.</summary>
+        public Task<DataPack> GetProcessedFile(int projectId, int fileId)
+        {
+            return DownloadDataPack(APIEndpoints.GetProcessedFile(projectId, fileId), $"processed_{projectId}_{fileId}");
+        }
+
+        // === Render settings ===
+
+        public Task<Settings> GetSettings(int projectId, int fileId)
+        {
+            return SendJson<Settings>(UnityWebRequest.kHttpVerbGET, APIEndpoints.GetSettings(projectId, fileId));
+        }
+
+        public async Task<Settings> UpdateSettings(int projectId, int fileId, UpdateSettingsRequest request)
+        {
+            string json = JsonConvert.SerializeObject(request, OmitNulls);
+            string answer = await Send(UnityWebRequest.kHttpVerbPUT, APIEndpoints.UpdateSettings(projectId, fileId), json);
+
+            // An empty answer means the values were stored as sent.
+            return string.IsNullOrWhiteSpace(answer)
+                ? new Settings { Variables = request.Variables, Noise = request.Noise }
+                : Deserialize<Settings>(answer);
+        }
+
+        // === Processing jobs ===
+
+        /// <summary>
+        /// Starts processing a file and returns the job id. The server creates the file's
+        /// render settings within this request.
+        /// </summary>
+        public async Task<int> StartProcessing(int projectId, int fileId)
+        {
+            JobResponse job = await SendJson<JobResponse>(UnityWebRequest.kHttpVerbPOST, APIEndpoints.ProcessFile(projectId, fileId), string.Empty);
+            return job.JobID;
+        }
+
+        public Task<JobStatusResponse> GetJobStatus(int jobId)
+        {
+            return SendJson<JobStatusResponse>(UnityWebRequest.kHttpVerbGET, APIEndpoints.GetJobProgress(jobId));
+        }
+
+        /// <summary>
+        /// Polls a job until the server reports it done, passing each status to
+        /// <paramref name="onProgress"/>.
+        /// </summary>
+        /// <exception cref="ApiException">The job failed, or could not be reached several times in a row.</exception>
+        /// <exception cref="OperationCanceledException">Cancelled through <paramref name="cancellationToken"/>.</exception>
+        public async Task<JobStatusResponse> WaitForJob(
+            int jobId,
+            int pollIntervalMs,
+            Action<JobStatusResponse> onProgress = null,
+            CancellationToken cancellationToken = default)
+        {
+            int failures = 0;
+            while (true)
             {
-                Instance = this;
-                DontDestroyOnLoad(gameObject);
-            }
-            else
-            {
-                Destroy(gameObject);
+                await Task.Delay(pollIntervalMs, cancellationToken);
+
+                JobStatusResponse status = await TryGetJobStatus(jobId);
+                if (status == null)
+                {
+                    // Bounded: a vanished job or a dead server would otherwise be polled forever.
+                    if (++failures >= MaxJobPollFailures)
+                    {
+                        throw new ApiException("Lost contact with the server during processing.", detail: $"job {jobId}: {MaxJobPollFailures} status requests failed");
+                    }
+                    continue;
+                }
+
+                failures = 0;
+                onProgress?.Invoke(status);
+
+                if (status.Status == JobDone)
+                {
+                    return status;
+                }
+
+                // The server also sets progress to 1 on failure, so only the status tells. An
+                // unknown job comes back with an error and no status at all.
+                if (status.Status == JobError || (string.IsNullOrEmpty(status.Status) && !string.IsNullOrEmpty(status.Error)))
+                {
+                    // The job's error is free text from the server, so it goes to the log only.
+                    throw new ApiException("Processing failed on the server.", detail: status.Error);
+                }
             }
         }
 
-        private async Task<UnityWebRequest> SendWebRequestAsync(UnityWebRequest request)
+        /// <summary>Downloads the dataset a finished job produced, retrying a failed download.</summary>
+        public async Task<DataPack> GetJobResult(int jobId)
         {
-            var operation = request.SendWebRequest();
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await DownloadDataPack(APIEndpoints.GetJobResult(jobId), $"jobresult_{jobId}");
+                }
+                catch (ApiException ex) when (attempt < JobResultAttempts)
+                {
+                    Debug.LogWarning($"[APIManager] Job {jobId} result, attempt {attempt} failed: {ApiException.Describe(ex)}");
+                    await Task.Delay(JobResultRetryDelayMs);
+                }
+            }
+        }
+
+        private async Task<JobStatusResponse> TryGetJobStatus(int jobId)
+        {
+            try
+            {
+                return await GetJobStatus(jobId);
+            }
+            catch (ApiException ex)
+            {
+                Debug.LogWarning($"[APIManager] Job {jobId} status: {ApiException.Describe(ex)}");
+                return null;
+            }
+        }
+
+        // === Plumbing ===
+
+        private static async Task<T> SendJson<T>(string method, string url, string jsonBody = null) where T : class
+        {
+            string answer = await Send(method, url, jsonBody);
+            return Deserialize<T>(answer);
+        }
+
+        /// <returns>The body of the answer.</returns>
+        private static async Task<string> Send(string method, string url, string jsonBody = null)
+        {
+            using (UnityWebRequest request = new UnityWebRequest(url, method))
+            {
+                request.downloadHandler = new DownloadHandlerBuffer();
+                if (jsonBody != null)
+                {
+                    request.uploadHandler = new UploadHandlerRaw(Encoding.UTF8.GetBytes(jsonBody));
+                    request.SetRequestHeader("Content-Type", "application/json");
+                }
+
+                await SendAsync(request);
+                return request.downloadHandler.text;
+            }
+        }
+
+        private static T Deserialize<T>(string json) where T : class
+        {
+            T result;
+            try
+            {
+                result = JsonConvert.DeserializeObject<T>(json ?? string.Empty);
+            }
+            catch (JsonException ex)
+            {
+                throw new ApiException("The server sent an answer that could not be read.", 0, ex, detail: ex.Message);
+            }
+
+            return result ?? throw new ApiException("The server sent an empty answer.");
+        }
+
+        private static async Task<DataPack> DownloadDataPack(string url, string tempFilePrefix)
+        {
+            // Downloaded to disk rather than to a buffer: the payload is hundreds of
+            // megabytes, and keeping it in memory on top of the parsed DataPack doubles the peak.
+            string tempFile = Path.Combine(Path.GetTempPath(), $"{tempFilePrefix}_{Guid.NewGuid():N}.bin");
+
+            try
+            {
+                using (UnityWebRequest request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbGET, new DownloadHandlerFile(tempFile), null))
+                {
+                    request.timeout = DownloadTimeoutSeconds;
+                    await SendAsync(request);
+                }
+
+                return await Task.Run(() => DataPackReader.ReadFile(tempFile));
+            }
+            finally
+            {
+                DeleteTempFile(tempFile);
+            }
+        }
+
+        /// <summary>Sends the request and throws unless it succeeded.</summary>
+        private static async Task SendAsync(UnityWebRequest request)
+        {
+            UnityWebRequestAsyncOperation operation = request.SendWebRequest();
             while (!operation.isDone)
             {
                 await Task.Yield();
             }
-            return request;
-        }
 
-        public async Task ReadProject(
-            int projectId,
-            Action<Project> onSuccess,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.GetProject(projectId);
-            using (UnityWebRequest request = UnityWebRequest.Get(url))
+            if (request.result != UnityWebRequest.Result.Success)
             {
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    try
-                    {
-                        Project project = JsonConvert.DeserializeObject<Project>(request.downloadHandler.text);
-                        onSuccess?.Invoke(project);
-                    }
-                    catch (Exception ex)
-                    {
-                        onError?.Invoke(ex.Message);
-                    }
-                }
+                throw ApiException.FromResponse(request.responseCode, request.error, SafeResponseText(request));
             }
         }
 
-        public async Task ReadProjects(
-            Action<List<Project>> onSuccess,
-            Action<string> onError = null)
+        /// <summary>
+        /// The answer's body, clamped in length, when the server declared it as text; null otherwise.
+        /// </summary>
+        /// <remarks>
+        /// A file download keeps nothing in memory to read, and decoding a partly received
+        /// binary payload as UTF-8 gives a string of millions of characters that makes the UI
+        /// text layout run out of memory.
+        /// </remarks>
+        private static string SafeResponseText(UnityWebRequest request)
         {
-            string url = APIEndpoints.GetProjects();
-            using (UnityWebRequest request = UnityWebRequest.Get(url))
+            if (!(request.downloadHandler is DownloadHandlerBuffer))
             {
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    string jsonResponse = request.downloadHandler.text;
-                    Debug.Log($"[ReadProjects] JSON Response: {jsonResponse}");
-
-                    try
-                    {
-                        List<Project> projects = JsonConvert.DeserializeObject<List<Project>>(jsonResponse);
-                        onSuccess?.Invoke(projects);
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.LogError($"[ReadProjects] JSON Deserialization failed: {ex.Message}");
-                        onError?.Invoke("Deserialization error: " + ex.Message);
-                    }
-                }
+                return null;
             }
+
+            string contentType = request.GetResponseHeader("Content-Type");
+            bool isTextual = !string.IsNullOrEmpty(contentType)
+                && (contentType.StartsWith("text/") || contentType.Contains("json"));
+            if (!isTextual)
+            {
+                return null;
+            }
+
+            string body = request.downloadHandler.text;
+            if (string.IsNullOrEmpty(body))
+            {
+                return null;
+            }
+
+            return body.Length <= MaxErrorBodyLength
+                ? body
+                : body.Substring(0, MaxErrorBodyLength) + "...";
         }
 
-        public async Task CreateNewProject(
-            CreateProjectRequest req,
-            Action<Project> onSuccess,
-            Action<string> onError = null)
+        private static void DeleteTempFile(string path)
         {
-            string url = APIEndpoints.CreateProject();
-            string json = JsonConvert.SerializeObject(req);
-
-            // Debug.Log("Creating project: " + json);
-
-            using (UnityWebRequest request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
-            {
-                byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
-                request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Content-Type", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success && request.responseCode != 201)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    try
-                    {
-                        Project createdProject = JsonConvert.DeserializeObject<Project>(request.downloadHandler.text);
-                        onSuccess?.Invoke(createdProject);
-                    }
-                    catch (Exception ex)
-                    {
-                        onError?.Invoke(ex.Message);
-                    }
-                }
-            }
-        }
-
-        public async Task UpdateProject(
-            int projectId,
-            UpdateProjectRequest req,
-            Action<Project> onSuccess,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.GetProject(projectId);
-            string json = JsonConvert.SerializeObject(req);
-            Debug.Log($"[APIManager] PUT {url} - Payload: {json}");
-
-            using (UnityWebRequest request = UnityWebRequest.Put(url, json))
-            {
-                request.SetRequestHeader("Content-Type", "application/json");
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    try
-                    {
-                        Project updated = JsonConvert.DeserializeObject<Project>(request.downloadHandler.text);
-                        onSuccess?.Invoke(updated);
-                    }
-                    catch (Exception ex)
-                    {
-                        onError?.Invoke(ex.Message);
-                    }
-                }
-            }
-        }
-
-        public async Task DeleteProject(
-            int projectId,
-            Action onSuccess,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.DeleteProject(projectId);
-
-            using (UnityWebRequest request = UnityWebRequest.Delete(url))
-            {
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    onSuccess?.Invoke();
-                }
-            }
-        }
-
-        public async Task DuplicateProject(
-            int projectId,
-            DuplicateProjectRequest req,
-            Action<Project> onSuccess,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.DuplicateProject(projectId);
-
-            string jsonPayload = JsonConvert.SerializeObject(req);
-            byte[] bodyRaw = Encoding.UTF8.GetBytes(jsonPayload);
-
-            using (UnityWebRequest request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
-            {
-                request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Content-Type", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    try
-                    {
-                        Project duplicated = JsonConvert.DeserializeObject<Project>(request.downloadHandler.text);
-                        onSuccess?.Invoke(duplicated);
-                    }
-                    catch (Exception ex)
-                    {
-                        onError?.Invoke("Deserialization failed: " + ex.Message);
-                    }
-                }
-            }
-        }
-
-        public async Task<int?> ProcessFile(
-            int projectId,
-            int fileId,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.ProcessFile(projectId, fileId);
-
-            // Debug.Log($"[APIManager] POST {url}");
-
-            using (UnityWebRequest request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPOST))
-            {
-                request.uploadHandler = new UploadHandlerRaw(Array.Empty<byte>());
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Content-Type", "application/json");
-
-                await SendWebRequestAsync(request);
-                string raw = request.downloadHandler.text;
-                // Debug.Log($"[APIManager] Raw response: {raw}");
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    Debug.LogError($"[APIManager] Error POST: {request.error}");
-                    onError?.Invoke(string.IsNullOrEmpty(raw) ? request.error : raw);
-                    return null;
-                }
-
-                try
-                {
-                    JobResponse jobResponse = JsonConvert.DeserializeObject<JobResponse>(raw);
-                    // Debug.Log($"[APIManager] Received job_id: {jobResponse?.JobID}");
-                    return jobResponse?.JobID;
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[APIManager] Deserialization failed: {ex.Message}");
-                    onError?.Invoke("Deserialization failed: " + ex.Message);
-                    return null;
-                }
-            }
-        }
-
-        public async Task<DataPack> GetProcessedFile(int projectId, int fileId)
-        {
-            string url = APIEndpoints.GetProcessedFile(projectId, fileId);
-            string tempFile = Path.Combine(
-                Path.GetTempPath(),
-                $"processed_{projectId}_{fileId}_{Guid.NewGuid():N}.bin"
-            );
-
             try
             {
-                using (UnityWebRequest request = UnityWebRequest.Get(url))
+                if (System.IO.File.Exists(path))
                 {
-                    request.downloadHandler = new DownloadHandlerFile(tempFile);
-                    request.timeout = 30;
-                    request.SetRequestHeader("Accept", "application/x-msgpack");
-
-                    await SendWebRequestAsync(request);
-
-                    if (request.result != UnityWebRequest.Result.Success)
-                    {
-                        throw new Exception(request.error);
-                    }
-                }
-
-                DataPack dataPack = await Task.Run(() =>
-                {
-                    byte[] raw = System.IO.File.ReadAllBytes(tempFile);
-                    return MessagePackSerializer.Deserialize<DataPack>(raw);
-                });
-
-                return dataPack;
-            }
-            finally
-            {
-                try
-                {
-                    if (System.IO.File.Exists(tempFile))
-                    {
-                        System.IO.File.Delete(tempFile);
-                    }
-                }
-                catch
-                {
-                    Debug.Log("Error trying delete temp file.");
+                    System.IO.File.Delete(path);
                 }
             }
-        }
-
-
-        public async Task UpdateFile(
-            int projectId,
-            int fileId,
-            UpdateFileRequest req,
-            Action<File> onSuccess,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.UpdateFile(projectId, fileId);
-            string json = JsonConvert.SerializeObject(req);
-
-            // Debug.Log($"[APIManager] PUT {url} - Payload: {json}");
-            // string savedPath = DebugUtility.SaveJson("PUT", json, pretty: true);
-
-
-            using (UnityWebRequest request = UnityWebRequest.Put(url, json))
+            catch (Exception ex)
             {
-                request.SetRequestHeader("Content-Type", "application/json");
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    onError?.Invoke(request.error);
-                }
-                else
-                {
-                    try
-                    {
-                        // string savedPath = DebugUtility.SaveJson("PUT_UpdateFILE", request.downloadHandler.text, pretty: true);
-                        File updatedFile = JsonConvert.DeserializeObject<File>(request.downloadHandler.text);
-                        onSuccess?.Invoke(updatedFile);
-                    }
-                    catch (Exception ex)
-                    {
-                        onError?.Invoke(ex.Message);
-                    }
-                }
+                Debug.LogWarning($"[APIManager] Could not delete temp file '{path}': {ex.Message}");
             }
-        }
-
-        public async Task ReplaceProjectFiles(
-            int projectId,
-            ReplaceProjectFilesRequest req)
-        {
-            if (req == null || req.Paths == null || req.Paths.Length == 0)
-                Debug.LogWarning("[APIManager] ReplaceProjectFiles called with empty request/paths.");
-
-            string url = APIEndpoints.UpdateProjectFiles(projectId);
-            string json = JsonConvert.SerializeObject(req);
-            byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
-
-            Debug.Log($"[APIManager] PUT {url} - Payload: {json}");
-
-            using (UnityWebRequest request = new UnityWebRequest(url, UnityWebRequest.kHttpVerbPUT))
-            {
-                request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Content-Type", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                long status = request.responseCode;
-                string body = request.downloadHandler?.text;
-                bool success = request.result == UnityWebRequest.Result.Success;
-
-                if (!success)
-                {
-                    Debug.LogError($"[APIManager] Error PUT ReplaceProjectFiles: {request.error} | Status: {status}\nBody: {body}");
-                    throw new Exception($"PUT failed ({status}): {request.error}");
-                }
-
-                Debug.Log($"[APIManager] ReplaceProjectFiles OK. Status: {status}\nBody: {body}");
-            }
-        }
-
-
-
-
-        public async Task GetSettings(
-            int projectId,
-            int fileId,
-            Action<Settings> onSuccess,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.GetSettings(projectId, fileId);
-            // Debug.Log($"[APIManager] GET {url}");
-
-            using (UnityWebRequest request = UnityWebRequest.Get(url))
-            {
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Accept", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    Debug.LogError($"[APIManager] Error GET Settings: {request.error}");
-                    onError?.Invoke(request.downloadHandler?.text ?? request.error);
-                    return;
-                }
-
-                try
-                {
-                    string json = request.downloadHandler.text;
-
-                    // // Debug Json
-                    // string filePath = Path.Combine(
-                    //     Application.persistentDataPath,
-                    //     $"GET_settings_project_{projectId}_file_{fileId}.json"
-                    // );
-                    // Debug.Log($"Settings file path: {filePath}");
-
-                    // try
-                    // {
-                    //     System.IO.File.WriteAllText(filePath, json);
-                    //     Debug.Log($"[APIManager] Settings JSON written to file: {filePath}");
-                    // }
-                    // catch (Exception ex)
-                    // {
-                    //     Debug.LogError($"[APIManager] Failed to write Settings JSON to file: {ex.Message}");
-                    // }
-
-                    Settings settings = JsonConvert.DeserializeObject<Settings>(json);
-                    onSuccess?.Invoke(settings);
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[APIManager] Deserialization failed (Settings): {ex.Message}");
-                    onError?.Invoke("Deserialization failed: " + ex.Message);
-                }
-            }
-        }
-
-        public async Task UpdateSettings(
-            int projectId,
-            int fileId,
-            UpdateSettingsRequest req,
-            Action<Settings> onSuccess,
-            Action<string> onError = null)
-        {
-            if (req == null || req.Variables == null || req.Variables.Count == 0)
-            {
-                Debug.LogWarning("[APIManager] UpdateSettings called with empty request/variables.");
-            }
-
-            string url = APIEndpoints.UpdateSettings(projectId, fileId);
-            string json = JsonConvert.SerializeObject(req, new JsonSerializerSettings
-            {
-                NullValueHandling = NullValueHandling.Ignore
-            });
-
-            // // Debug Json
-            // string filePath = Path.Combine(
-            //     Application.persistentDataPath,
-            //     $"UPDATE_settings_project_{projectId}_file_{fileId}.json"
-            // );
-            // Debug.Log($"Settings file path: {filePath}");
-
-            // try
-            // {
-            //     System.IO.File.WriteAllText(filePath, json);
-            //     Debug.Log($"[APIManager] Settings JSON written to file: {filePath}");
-            // }
-            // catch (Exception ex)
-            // {
-            //     Debug.LogError($"[APIManager] Failed to write Settings JSON to file: {ex.Message}");
-            // }
-
-            using (UnityWebRequest request = UnityWebRequest.Put(url, json))
-            {
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Content-Type", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    Debug.LogError($"[APIManager] Error PUT Settings: {request.error}");
-                    onError?.Invoke(request.downloadHandler?.text ?? request.error);
-                    return;
-                }
-
-                try
-                {
-                    string body = request.downloadHandler.text;
-                    if (string.IsNullOrWhiteSpace(body))
-                    {
-                        onSuccess?.Invoke(new Settings { Variables = req.Variables });
-                        return;
-                    }
-
-                    Settings updated = JsonConvert.DeserializeObject<Settings>(body);
-                    onSuccess?.Invoke(updated);
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[APIManager] Deserialization failed (UpdateSettings): {ex.Message}");
-                    onError?.Invoke("Deserialization failed: " + ex.Message);
-                }
-            }
-        }
-
-
-        public async Task<FileHistogram> GetHistogram(
-            int projectId,
-            int fileId)
-        {
-            string url = APIEndpoints.GetHistogram(projectId, fileId);
-
-            using (UnityWebRequest request = UnityWebRequest.Get(url))
-            {
-                request.downloadHandler = new DownloadHandlerBuffer();
-                request.SetRequestHeader("Accept", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    Debug.LogError($"[APIManager] Error GET Histogram: {request.error}");
-                    return null;
-                }
-
-                try
-                {
-                    string json = request.downloadHandler.text;
-                    if (string.IsNullOrWhiteSpace(json))
-                    {
-                        Debug.LogError("[APIManager] Empty JSON for Histogram.");
-                        return null;
-                    }
-
-                    FileHistogram fileHistogram = JsonConvert.DeserializeObject<FileHistogram>(json);
-                    return fileHistogram;
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[APIManager] Deserialization failed (Histogram): {ex.Message}\nJSON: {request.downloadHandler.text}");
-                    return null;
-                }
-            }
-        }
-
-
-
-        public async Task<JobStatusResponse> GetJobProgress(
-            int jobID,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.GetJobProgress(jobID);
-            // Debug.Log($"[APIManager] GET {url}");
-
-            using (UnityWebRequest request = UnityWebRequest.Get(url))
-            {
-                request.SetRequestHeader("Content-Type", "application/json");
-
-                await SendWebRequestAsync(request);
-
-                if (request.result != UnityWebRequest.Result.Success)
-                {
-                    Debug.LogError($"[APIManager] Error GET JobStatus: {request.error}"); // Err
-                    onError?.Invoke(request.downloadHandler.text);
-                    return null;
-                }
-
-                // Debug.Log($"[APIManager] Job Status Raw response: {request.downloadHandler.text}");
-
-                try
-                {
-                    string json = request.downloadHandler.text;
-                    // Debug.Log(json);
-                    JobStatusResponse jobStatusResponse = JsonConvert.DeserializeObject<JobStatusResponse>(json);
-                    return jobStatusResponse;
-                }
-                catch (Exception ex)
-                {
-                    Debug.LogError($"[APIManager] Failed to parse job result: {ex.Message}");
-                    onError?.Invoke("Deserialization or parsing failed: " + ex.Message);
-                    return null;
-                }
-            }
-        }
-
-        public async Task<DataPack> GetJobResult(
-            int jobID,
-            Action<string> onError = null)
-        {
-            string url = APIEndpoints.GetJobResult(jobID);
-            // Debug.Log($"[APIManager] GET {url}");
-
-            const int maxRetries = 3;
-            const int retryDelayMs = 2000;
-
-            for (int attempt = 1; attempt <= maxRetries; attempt++)
-            {
-                using (UnityWebRequest request = UnityWebRequest.Get(url))
-                {
-                    request.downloadHandler = new DownloadHandlerBuffer();
-                    request.timeout = 10;
-
-                    await SendWebRequestAsync(request);
-
-                    // Debug.Log($"Attempt {attempt}");
-
-                    if (request.result == UnityWebRequest.Result.Success)
-                    {
-                        try
-                        {
-                            byte[] rawBytes = request.downloadHandler.data;
-                            DataPack processedData = MessagePackSerializer.Deserialize<DataPack>(rawBytes);
-                            // Debug.Log($"[APIManager] Received {processedData.Rows.Length} rows, {processedData.Columns.Length} columns.");
-                            return processedData;
-                        }
-                        catch (Exception ex)
-                        {
-                            Debug.LogError($"[APIManager] Deserialization failed: {ex.Message}");
-                            onError?.Invoke("Deserialization failed: " + ex.Message);
-                            return null;
-                        }
-                    }
-                    else
-                    {
-                        Debug.LogError($"[APIManager] Error GET (attempt {attempt}): {request.error}");
-                        Debug.LogError($"[APIManager] Error Text: {request.downloadHandler.text}");
-
-                        if (attempt == maxRetries)
-                        {
-                            onError?.Invoke(request.downloadHandler.text);
-                            return null;
-                        }
-
-                        await Task.Delay(retryDelayMs);
-                    }
-                }
-            }
-
-            onError?.Invoke("Unknown error");
-            return null;
         }
 
     }

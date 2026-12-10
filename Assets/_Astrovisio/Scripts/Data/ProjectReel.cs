@@ -42,6 +42,8 @@ namespace Astrovisio
         {
         }
 
+        public int Count => reelList.Count;
+
         public void AddOrUpdate(int fileId, DataContainer dataContainer)
         {
             int idx = IndexOf(fileId);
@@ -187,7 +189,7 @@ namespace Astrovisio
             }
         }
 
-        private int IndexOf(int fileId)
+        public int IndexOf(int fileId)
         {
             for (int i = 0; i < reelList.Count; i++)
             {

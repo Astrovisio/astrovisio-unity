@@ -96,22 +96,18 @@ namespace Astrovisio
 
         private void OnValuesButtonClick()
         {
-            // Debug.Log("OnValuesButtonClick");
         }
 
         private void OnVrReelButtonClick()
         {
-            // Debug.Log("OnVrReelButtonClick");
         }
 
         private void OnHelpButtonClick()
         {
-            // Debug.Log("OnHelpButtonClick");
         }
 
         private void OnExitVRButtonClick()
         {
-            Debug.Log("OnExitVRButtonClick");
             XRManager.Instance.ExitVR();
             ClosePanel();
         }

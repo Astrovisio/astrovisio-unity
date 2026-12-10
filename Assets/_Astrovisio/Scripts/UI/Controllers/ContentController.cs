@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using SFB;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -154,7 +155,14 @@ namespace Astrovisio
 
         private void OnLoadJSONClicked(ClickEvent evt)
         {
-            projectManager.LoadProjectFromJSON();
+            string[] paths = StandaloneFileBrowser.OpenFilePanel("Select file", "", "json", false);
+            if (paths.Length == 0 || string.IsNullOrEmpty(paths[0]))
+            {
+                // Dialog cancelled.
+                return;
+            }
+
+            _ = projectManager.ImportProjectJson(System.IO.File.ReadAllText(paths[0]));
         }
 
         private void EnableHomeView()
@@ -175,7 +183,6 @@ namespace Astrovisio
             if (projectViewControllerDictionary.TryGetValue(project.Id, out var existingController))
             {
                 existingController.Root.style.display = DisplayStyle.Flex;
-                // Debug.Log("Existing controller for " + project.Name);
                 return;
             }
 
@@ -190,7 +197,6 @@ namespace Astrovisio
                 projectViewInstance,
                 project);
             projectViewControllerDictionary[project.Id] = newProjectViewController;
-            // Debug.Log("Created new controller for " + project.Name);
         }
 
         private void OnProjectUnselected()

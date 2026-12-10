@@ -78,7 +78,6 @@ namespace Astrovisio
 
             recordingTime = 0f;
             timerLabel.text = "00:00:00";
-            Debug.Log("Recording reset.");
         }
 
         // TODO ???

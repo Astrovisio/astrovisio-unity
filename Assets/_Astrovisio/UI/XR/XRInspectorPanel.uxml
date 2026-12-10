@@ -1,0 +1,12 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The desktop inspector panel in two columns; XRInspectorPanelUITK hides its on/off toggle
+         and moves the size slider under the size field. -->
+    <engine:Template name="InspectorPanel" src="../../../UI Toolkit/Components/InspectorPanel.uxml" />
+    <engine:Template name="Slider" src="../../../UI Toolkit/Components/Shared/Slider.uxml" />
+    <Style src="XRPanel.uss" />
+    <engine:VisualElement name="XRRoot" class="xr-panel">
+        <engine:Instance template="InspectorPanel" name="InspectorPanel" class="xr-panel__content" />
+        <engine:Instance template="Slider" name="SizeSlider" class="xr-slider" />
+        <engine:Button name="CloseButton" class="xr-panel__close" />
+    </engine:VisualElement>
+</engine:UXML>

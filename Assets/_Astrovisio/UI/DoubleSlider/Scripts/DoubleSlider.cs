@@ -95,8 +95,6 @@ namespace TS.DoubleSlider
 
         public void Setup(float minValue, float maxValue, float initialMinValue, float initialMaxValue)
         {
-            Debug.LogError($"{minValue} {initialMinValue} - {maxValue} {initialMaxValue}");
-
             _minValue = minValue;
             _maxValue = maxValue;
             _initialMinValue = initialMinValue;

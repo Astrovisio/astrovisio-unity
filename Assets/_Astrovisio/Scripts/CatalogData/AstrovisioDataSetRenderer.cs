@@ -112,7 +112,9 @@ namespace CatalogData
 
         public void SetCatalogData(DataContainer dataContainer, bool debug = false)
         {
-            ReleaseAllGpuResources();
+            // Full release, not just the GPU buffers: the previous dataset and its KD-tree
+            // would otherwise stay alive alongside the new ones for the whole load.
+            ReleaseData();
 
             this.dataContainer = dataContainer;
             string[] headers = dataContainer.DataPack.Columns;
@@ -205,7 +207,6 @@ namespace CatalogData
 
                 // Apply scaling from data set space to world space
                 // transform.localScale *= DataMapping.Uniforms.Scale;
-                // Debug.Log($"Scaling from data set space to world space: {ScalingString}");
 
                 UpdateMappingColumns();
                 UpdateMappingValues();
@@ -225,7 +226,6 @@ namespace CatalogData
             _ = kdTreeComponent.Initialize(data, dataCenter);
 
         }
-
 
         public void SetAxisAstrovisio(Astrovisio.Axis axis, string paramName, float thresholdMin, float thresholdMax, ScalingType scalingType)
         {
@@ -300,7 +300,6 @@ namespace CatalogData
             _dataVisibleBuffer.SetData(visibilityArray);
             _catalogMaterial.SetBuffer(_idDataVisible, _dataVisibleBuffer);
         }
-
 
         public float[] GetDataInfo()
         {
@@ -395,7 +394,10 @@ namespace CatalogData
         [ContextMenu("UpdateMappingColumns")]
         public bool UpdateMappingColumns()
         {
-            bool logErrors = false;
+            // Kept on: every early return below leaves the X/Y/Z buffers unbound, so the
+            // dataset renders as nothing. Silencing these made that indistinguishable
+            // from empty data.
+            bool logErrors = true;
             // Set the color map buffer if we're not using a uniform color
             if (!DataMapping.UniformColor)
             {
@@ -410,7 +412,7 @@ namespace CatalogData
                     {
                         if (logErrors)
                         {
-                            Debug.Log($"Can't find column {DataMapping.Mapping.Cmap.Source} (mapped to Cmap)");
+                            Debug.LogWarning($"Can't find column {DataMapping.Mapping.Cmap.Source} (mapped to Cmap)");
                         }
 
                         return false;
@@ -420,7 +422,7 @@ namespace CatalogData
                 {
                     if (logErrors)
                     {
-                        Debug.Log("No mapping for Cmap");
+                        Debug.LogWarning("No mapping for Cmap");
                     }
 
                     return false;
@@ -441,7 +443,7 @@ namespace CatalogData
                     {
                         if (logErrors)
                         {
-                            Debug.Log($"Can't find column {DataMapping.Mapping.Opacity.Source} (mapped to Opacity)");
+                            Debug.LogWarning($"Can't find column {DataMapping.Mapping.Opacity.Source} (mapped to Opacity)");
                         }
 
                         return false;
@@ -451,7 +453,7 @@ namespace CatalogData
                 {
                     if (logErrors)
                     {
-                        Debug.Log("No mapping for Opacity");
+                        Debug.LogWarning("No mapping for Opacity");
                     }
 
                     return false;
@@ -475,7 +477,7 @@ namespace CatalogData
                 {
                     if (logErrors)
                     {
-                        Debug.Log($"Can't find columns {DataMapping.Mapping.X.Source}, {DataMapping.Mapping.Y.Source} and {DataMapping.Mapping.Z.Source} (mapped to X, Y and Z)");
+                        Debug.LogWarning($"Can't find columns {DataMapping.Mapping.X.Source}, {DataMapping.Mapping.Y.Source} and {DataMapping.Mapping.Z.Source} (mapped to X, Y and Z)");
                     }
 
                     return false;
@@ -486,7 +488,7 @@ namespace CatalogData
 
             if (logErrors)
             {
-                Debug.Log("Can't find mappings for X, Y and Z");
+                Debug.LogWarning("Can't find mappings for X, Y and Z");
             }
 
             return false;
@@ -631,6 +633,10 @@ namespace CatalogData
         {
             if (_catalogMaterial is not null)
             {
+                // URP 17.3 binds only slice 0 (left eye) of the stereo target before OnRenderObject.
+                // Rebind every slice, or with single-pass instanced both eye copies land in the left eye.
+                Graphics.SetRenderTarget(Graphics.activeColorBuffer, Graphics.activeDepthBuffer, 0, CubemapFace.Unknown, -1);
+
                 GL.PushMatrix();
                 // Update the object transform and point scale on the GPU
                 GL.MultMatrix(transform.localToWorldMatrix);
@@ -685,9 +691,30 @@ namespace CatalogData
             }
         }
 
-        void OnDisable() => ReleaseAllGpuResources();
-        void OnDestroy() => ReleaseAllGpuResources();
+        /// <summary>
+        /// Releases the GPU resources and drops every reference to the dataset.
+        /// </summary>
+        /// <remarks>
+        /// CatalogDataSet aliases the DataPack columns rather than copying them, so
+        /// holding _dataSet keeps the whole dataset in managed memory. Releasing only the
+        /// GPU buffers left hundreds of megabytes per closed project on the heap.
+        /// </remarks>
+        public void ReleaseData()
+        {
+            ReleaseAllGpuResources();
 
+            _dataSet = null;
+            dataContainer = null;
+            _appliedColorMap = ColorMapEnum.None;
+
+            if (kdTreeComponent != null)
+            {
+                kdTreeComponent.ReleaseData();
+            }
+        }
+
+        void OnDisable() => ReleaseData();
+        void OnDestroy() => ReleaseData();
 
     }
 

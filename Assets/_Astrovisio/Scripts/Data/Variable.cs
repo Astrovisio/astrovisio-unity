@@ -18,6 +18,8 @@
  */
 
 using System.ComponentModel;
+using System.Globalization;
+using System.Text;
 using Newtonsoft.Json;
 using UnityEngine;
 
@@ -147,6 +149,24 @@ namespace Astrovisio
             XAxis = other.XAxis;
             YAxis = other.YAxis;
             ZAxis = other.ZAxis;
+        }
+
+        /// <summary>
+        /// Appends what the user can change on this variable to a file's edit fingerprint.
+        /// </summary>
+        /// <remarks>
+        /// Thresholds are written as their effective value: the views fill a null selection
+        /// with the full range when they open, and that must not count as an edit.
+        /// </remarks>
+        internal void AppendEditFingerprint(StringBuilder builder)
+        {
+            builder.Append(Name).Append(',')
+                .Append(Selected ? '1' : '0')
+                .Append(XAxis ? '1' : '0')
+                .Append(YAxis ? '1' : '0')
+                .Append(ZAxis ? '1' : '0').Append(',')
+                .Append((ThrMinSel ?? ThrMin).ToString("R", CultureInfo.InvariantCulture)).Append(',')
+                .Append((ThrMaxSel ?? ThrMax).ToString("R", CultureInfo.InvariantCulture));
         }
 
         public Variable DeepCopy()

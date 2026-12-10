@@ -25,8 +25,6 @@ using UnityEngine.UIElements;
 namespace Astrovisio
 {
 
-    public enum Axis { X, Y, Z }
-
     public enum Threshold { Min, Max }
 
     public class ParamRowController
@@ -62,9 +60,6 @@ namespace Astrovisio
         public Variable Variable { get; set; }
         public List<BinHistogram> BinHistogramList { get; set; }
 
-        // === Local ===
-        private UIDebouncer _thrDebouncer;
-
 
         public ParamRowController(ProjectManager projectManager, VisualElement root, File file, Variable variable, List<BinHistogram> binHistogramList)
         {
@@ -80,8 +75,6 @@ namespace Astrovisio
         private void Init()
         {
             rootButton = Root.Q<Button>("RootButton");
-
-            // Debug.LogWarning($"{Variable.Name} - {Variable.ThrMin} {Variable.ThrMinSel} - {Variable.ThrMax} {Variable.ThrMaxSel}");
 
             // Name
             nameContainer = Root.Q<VisualElement>("NameContainer");
@@ -113,19 +106,31 @@ namespace Astrovisio
             Variable.ThrMaxSel = Variable.ThrMaxSel ?? Variable.ThrMax;
             minInputField.RegisterValueChangedCallback(evt =>
             {
+                double previous = Variable.ThrMinSel ?? Variable.ThrMin;
                 Variable.ThrMinSel = evt.newValue;
                 UpdateWarningLabel(Threshold.Min);
+                if (minErrorLabel.style.visibility == Visibility.Visible)
+                {
+                    // Out of range or above max: show the warning, keep the last valid value.
+                    Variable.ThrMinSel = previous;
+                    return;
+                }
                 minMaxSlider.SetValueWithoutNotify(new Vector2((float)evt.newValue, minMaxSlider.value.y));
                 OnThresholdChanged?.Invoke(Threshold.Min, this);
-                Debug.Log($"[UI] {Variable.Name} → ThrMin aggiornato a {evt.newValue}");
             });
             maxInputField.RegisterValueChangedCallback(evt =>
             {
+                double previous = Variable.ThrMaxSel ?? Variable.ThrMax;
                 Variable.ThrMaxSel = evt.newValue;
                 UpdateWarningLabel(Threshold.Max);
+                if (maxErrorLabel.style.visibility == Visibility.Visible)
+                {
+                    // Out of range or below min: show the warning, keep the last valid value.
+                    Variable.ThrMaxSel = previous;
+                    return;
+                }
                 minMaxSlider.SetValueWithoutNotify(new Vector2(minMaxSlider.value.x, (float)evt.newValue));
                 OnThresholdChanged?.Invoke(Threshold.Max, this);
-                Debug.Log($"[UI] {Variable.Name} → ThrMax aggiornato a {evt.newValue}");
             });
             resetButton = thresholdContainer.Q<Button>("ResetButton");
             resetButton.clicked += OnResetButtonClicked;
@@ -136,12 +141,9 @@ namespace Astrovisio
             checkbox?.RegisterValueChangedCallback(evt =>
             {
                 Variable.Selected = evt.newValue;
-                // Debug.Log($"Checkbox toggled for {Variable.Name}: {Variable.Selected}");
                 SetSelected(Variable.Selected);
             });
             SetSelected(Variable.Selected);
-
-            _thrDebouncer = new UIDebouncer(Root, 200);
         }
 
         private void InitAxis()
@@ -162,7 +164,6 @@ namespace Astrovisio
 
         private void HandleAxisChipClick(Axis axis)
         {
-            // Debug.Log($"[UI] Axis chip clicked: {clickedAxis} for {ParamName}");
 
             switch (axis)
             {
@@ -173,7 +174,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.RemoveFromClassList("active");
                         OnAxisChanged?.Invoke(null, this);
-                        // Debug.Log($"[UI] Deactivating all axis for {ParamName} (axis {clickedAxis} was already active)");
                     }
                     else
                     {
@@ -181,7 +181,6 @@ namespace Astrovisio
                         zChipButton.RemoveFromClassList("active");
                         xChipButton.AddToClassList("active");
                         OnAxisChanged?.Invoke(Axis.X, this);
-                        // Debug.Log($"[UI] Activating axis {clickedAxis} for {ParamName}");
                     }
                     break;
                 case Axis.Y:
@@ -191,7 +190,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.RemoveFromClassList("active");
                         OnAxisChanged?.Invoke(null, this);
-                        // Debug.Log($"[UI] Deactivating all axis for {ParamName} (axis {clickedAxis} was already active)");
                     }
                     else
                     {
@@ -199,7 +197,6 @@ namespace Astrovisio
                         zChipButton.RemoveFromClassList("active");
                         yChipButton.AddToClassList("active");
                         OnAxisChanged?.Invoke(Axis.Y, this);
-                        // Debug.Log($"[UI] Activating axis {clickedAxis} for {ParamName}");
                     }
                     break;
                 case Axis.Z:
@@ -209,7 +206,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.RemoveFromClassList("active");
                         OnAxisChanged?.Invoke(null, this);
-                        // Debug.Log($"[UI] Deactivating all axis for {ParamName} (axis {clickedAxis} was already active)");
                     }
                     else
                     {
@@ -217,7 +213,6 @@ namespace Astrovisio
                         yChipButton.RemoveFromClassList("active");
                         zChipButton.AddToClassList("active");
                         OnAxisChanged?.Invoke(Axis.Z, this);
-                        // Debug.Log($"[UI] Activating axis {clickedAxis} for {ParamName}");
                     }
                     break;
             }
@@ -242,7 +237,6 @@ namespace Astrovisio
                     break;
             }
 
-            // Debug.Log($"[DeselectAxis] Deselected axis {axis} for {ParamName}");
         }
 
         private void InitThresholds()
@@ -266,12 +260,13 @@ namespace Astrovisio
                 (float)Variable.ThrMin,
                 (float)Variable.ThrMax));
 
-            DebouncedNotifyThresholdsChanged();
+            NotifyThresholdsChanged();
         }
 
         public void SetSelected(bool value, bool silent = false)
         {
-            checkbox.value = value;
+            // Without notify: the checkbox callback would call SetSelected again, not silently.
+            checkbox?.SetValueWithoutNotify(value);
             Variable.Selected = value;
 
             if (rootButton != null)
@@ -294,7 +289,6 @@ namespace Astrovisio
             {
                 OnStateChanged?.Invoke();
             }
-            // Debug.Log(Variable.Name + " " + value);
         }
 
         private double EpsilonFor(double refVal)
@@ -366,7 +360,6 @@ namespace Astrovisio
             UpdateWarningLabel(Threshold.Min);
             UpdateWarningLabel(Threshold.Max);
 
-            // Debug.Log($"[ApplySliderClamped] lowLimit={minMaxSlider.lowLimit}, valueMin={loD} | highLimit={minMaxSlider.highLimit}, valueMax={hiD}");
         }
 
         private void BindSliderToFields()
@@ -393,17 +386,19 @@ namespace Astrovisio
             minMaxSlider.RegisterValueChangedCallback(evt =>
             {
                 ApplySliderClamped(evt.newValue);
-                DebouncedNotifyThresholdsChanged();
+                NotifyThresholdsChanged();
             });
         }
 
-        private void DebouncedNotifyThresholdsChanged()
+        /// <summary>
+        /// Reports the change right away. The save it triggers is coalesced downstream, and
+        /// delaying the report here left a window where processing could start before the
+        /// change had been registered for saving.
+        /// </summary>
+        private void NotifyThresholdsChanged()
         {
-            _thrDebouncer.Run(() =>
-            {
-                OnThresholdChanged?.Invoke(Threshold.Min, this);
-                OnThresholdChanged?.Invoke(Threshold.Max, this);
-            });
+            OnThresholdChanged?.Invoke(Threshold.Min, this);
+            OnThresholdChanged?.Invoke(Threshold.Max, this);
         }
 
         private static bool LessThan(double a, double b, double eps)

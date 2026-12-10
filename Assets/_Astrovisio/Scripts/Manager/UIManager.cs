@@ -125,6 +125,10 @@ namespace Astrovisio
             projectManager.ProjectCreated += OnProjectCreated;
             projectManager.ProjectDeleted += OnProjectDeleted;
             projectManager.ApiError += OnApiError;
+            projectManager.Warning += OnWarning;
+            projectManager.BusyChanged += OnBusyChanged;
+            projectManager.ProgressChanged += OnProgressChanged;
+            projectManager.ProjectsFetchFailed += OnProjectsFetchFailed;
 
             projectManager.FetchAllProjects();
         }
@@ -184,7 +188,7 @@ namespace Astrovisio
             {
                 if (uiDocument)
                 {
-                    Debug.Log("rootVisualElement or panel is null");
+                    Debug.LogWarning("rootVisualElement or panel is null");
                 }
 
                 return false;
@@ -197,11 +201,8 @@ namespace Astrovisio
 
             if (picked == null)
             {
-                // Debug.Log("No UI");
                 return false;
             }
-
-            // Debug.Log($"UI: {picked.name}, pickingMode: {picked.pickingMode}, visibility: {picked.resolvedStyle.visibility}, display: {picked.resolvedStyle.display}");
 
             while (picked != null)
             {
@@ -284,7 +285,6 @@ namespace Astrovisio
                 loaderView.RemoveFromClassList("active");
             }
 
-            // Debug.Log("SetLoadingView: " + state);
         }
 
         public static void SetLoadingView(bool active)
@@ -324,27 +324,50 @@ namespace Astrovisio
             toastMessageController.SetToastErrorMessage($"{message}");
         }
 
+        // Shown with the error style: there is no warning toast, and the user must notice it.
+        private void OnWarning(string message)
+        {
+            toastMessageController.SetToastErrorMessage(message);
+        }
+
+        private void OnBusyChanged(bool busy)
+        {
+            SetLoadingView(busy);
+        }
+
+        private void OnProgressChanged(float progress, string message)
+        {
+            SetLoadingView(true, LoaderType.Bar);
+            SetLoadingBarProgress(progress, message);
+        }
+
+        private void OnProjectsFetchFailed()
+        {
+            SetStartErrorViewVisibility(true);
+        }
+
         public void SetEditProject(Project project)
         {
-            // Debug.Log("SetEditProject");
             VisualElement root = uiDocument.rootVisualElement;
             VisualElement editProjectView = root.Q<VisualElement>("EditProjectView");
             Label titleLabel = editProjectView.Q<Label>("TitleLabel");
             titleLabel.text = "Edit title and description";
+            // Edit and Duplicate share the same view and buttons: only one may listen.
+            duplicateProjectViewController.Dispose();
             editProjectViewController.SetProjectToEdit(project);
             editProjectView.AddToClassList("active");
         }
 
         public void SetDuplicateProject(Project project)
         {
-            // Debug.Log("SetDuplicateProject");
             VisualElement root = uiDocument.rootVisualElement;
             VisualElement duplicateProjectView = root.Q<VisualElement>("EditProjectView");
             Label titleLabel = duplicateProjectView.Q<Label>("TitleLabel");
             titleLabel.text = "Duplicate project";
+            // Edit and Duplicate share the same view and buttons: only one may listen.
+            editProjectViewController.Dispose();
             duplicateProjectViewController.SetProjectToDuplicate(project);
             duplicateProjectView.AddToClassList("active");
-            // Debug.Log("End SetDuplicateProject");
         }
 
         public void SetDeleteProject(Project project)
@@ -422,7 +445,7 @@ namespace Astrovisio
         {
             Project currentProject = projectManager.GetCurrentProject();
             Settings settings = SettingsManager.Instance.GetCurrentFileSettings();
-            File file = projectManager.GetCurrentProject().Files.Find(i => i.Id == ReelManager.Instance.GetReelCurrentFileId(projectManager.GetCurrentProject().Id));
+            File file = projectManager.GetCurrentProject().Files.Find(i => i.Id == renderManager.GetReelCurrentFileId(projectManager.GetCurrentProject().Id));
             settings.Path = file.Path;
 
             await ScreenshotUtils.TakeScreenshotWithJson(currentProject.Name, file, Camera.main, renderManager.DataRenderer.GetAstrovidioDataSetRenderer().gameObject, settings, uiVisibility);

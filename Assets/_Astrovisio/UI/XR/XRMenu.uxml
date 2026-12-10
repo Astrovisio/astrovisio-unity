@@ -1,0 +1,39 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The controller menu. The buttons are the desktop settings bar's (SettingsView.uss). -->
+    <Style src="../../../UI Toolkit/USS/SettingsView.uss" />
+    <Style src="XRPanel.uss" />
+    <engine:VisualElement name="XRRoot" class="xr-panel xr-menu">
+        <engine:VisualElement class="xr-menu__header">
+            <engine:Label text="Menu" class="xr-card__title xr-menu__title" />
+            <engine:Button name="ExitVRButton" class="xr-menu__exit">
+                <engine:VisualElement class="xr-menu__exit-icon" />
+                <engine:Label text="Exit VR" class="xr-menu__exit-label" />
+            </engine:Button>
+        </engine:VisualElement>
+        <engine:VisualElement class="xr-menu__line" />
+        <engine:VisualElement class="xr-menu__buttons">
+            <engine:Button name="SettingsButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+            <engine:Button name="NoiseButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+            <engine:Button name="ScreenshotButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+            <engine:Button name="RecorderButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+            <engine:Button name="ReelsButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+            <engine:Button name="AxisButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+            <engine:Button name="InspectorButton" class="button xr-menu__button">
+                <engine:VisualElement name="Icon" class="button-icon xr-menu__icon" />
+            </engine:Button>
+        </engine:VisualElement>
+        <engine:Label name="InfoLabel" text="Data inspector" class="xr-menu__info" />
+    </engine:VisualElement>
+</engine:UXML>

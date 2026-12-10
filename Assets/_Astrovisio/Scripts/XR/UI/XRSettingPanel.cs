@@ -132,15 +132,12 @@ namespace Astrovisio
             switch (setting.Mapping)
             {
                 case null:
-                    Debug.Log("InitParamSettingsPanel -> None");
                     InitNone();
                     break;
                 case OPACITY:
-                    Debug.Log("InitParamSettingsPanel -> Opacity");
                     InitOpacity();
                     break;
                 case COLORMAP:
-                    Debug.Log("InitParamSettingsPanel -> Colormap");
                     InitColormap();
                     break;
             }
@@ -275,17 +272,14 @@ namespace Astrovisio
                 switch (newMappingValue)
                 {
                     case "None":
-                        Debug.Log("[XRSettingPanel] Mapping type: None");
                         InitNone(true);
                         break;
 
                     case OPACITY:
-                        Debug.Log("[XRSettingPanel] Mapping type: Opacity");
                         InitOpacity(true);
                         break;
 
                     case COLORMAP:
-                        Debug.Log("[XRSettingPanel] Mapping type: Colormap");
                         InitColormap(true);
                         break;
 
@@ -410,7 +404,6 @@ namespace Astrovisio
                 string selected = colormapDropdown.options[i].text;
                 if (Enum.TryParse<ColorMapEnum>(selected, out var selectedColormap))
                 {
-                    Debug.Log($"Colormap selected: {selected}");
                     tempSetting.Colormap = selectedColormap.ToString();
                     SettingsManager.Instance.SetParamSetting(tempSetting);
                 }
@@ -451,7 +444,6 @@ namespace Astrovisio
             scalingDropdownAction = (int index) =>
             {
                 string newValue = scalingDropdown.options[index].text;
-                Debug.Log($"Scaling selected: {newValue}");
                 if (Enum.TryParse<ScalingType>(newValue, out var selectedType))
                 {
                     tempSetting.Scaling = selectedType.ToString();
@@ -486,11 +478,9 @@ namespace Astrovisio
             }
 
             invertToggle.SetIsOnWithoutNotify(tempSetting.InvertMapping);
-            Debug.Log($"Invert selected: {tempSetting.InvertMapping}");
 
             invertToggleAction = isOn =>
             {
-                Debug.Log($"Invert selected: {isOn}");
                 tempSetting.InvertMapping = isOn;
                 SettingsManager.Instance.SetParamSetting(tempSetting);
             };

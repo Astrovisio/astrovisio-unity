@@ -51,19 +51,14 @@ namespace Astrovisio
 
         private void OnDeleteClicked()
         {
-            // Debug.Log("OnDeleteClicked");
-            foreach (File file in projectToDelete.Files)
-            {
-                SettingsManager.Instance.RemoveSettings(projectToDelete.Id, file.Id);
-            }
-            ReelManager.Instance.RemoveReel(projectToDelete.Id);
-            ProjectManager.DeleteProject(projectToDelete.Id, projectToDelete);
+            // Everything the project held in memory is freed by ProjectManager once the
+            // server has confirmed the deletion.
+            ProjectManager.DeleteProject(projectToDelete.Id);
             Root.RemoveFromClassList("active");
         }
 
         private void OnCancelClicked()
         {
-            // Debug.Log("OnCancelClicked");
             projectToDelete = null;
             Root.RemoveFromClassList("active");
         }

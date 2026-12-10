@@ -78,7 +78,6 @@ namespace Astrovisio
             Init();
             SetActiveStep(ProjectSidebarStep.Data);
 
-            // Debug.Log("###" + (projectManager.GetProject(Project.Id) == Project));
         }
 
         private void Init()
@@ -94,12 +93,13 @@ namespace Astrovisio
             renderSettingsContainer = Root.Q<VisualElement>("RenderSettingsContainer");
             renderSettingsButton = renderSettingsContainer.Q<Button>("AccordionHeader");
             renderSettingsButton.clicked += OnRenderSettingsButtonClicked;
-            renderSettingsButton.SetEnabled(anyFileProcessed);
 
             // VR
             goToVRButton = Root.Q<Button>("GoToVRButton");
-            goToVRButton.SetEnabled(false);
             goToVRButton.clicked += OnGoToVRButtonClicked;
+
+            // Render and VR need at least one processed file (the reel holds only processed files).
+            SetNextStepButtons(anyFileProcessed);
 
             // Init
             projectSidebarDataController = new ProjectSidebarDataController(this, UIManager, ProjectManager, UIContextSO, Project, dataSettingsContainer);
@@ -138,7 +138,6 @@ namespace Astrovisio
 
         private async void OnGoToVRButtonClicked()
         {
-            // Debug.Log("OnGoToVRButtonClicked");
             goToVRButton.SetEnabled(false);
 
             if (!XRManager.Instance.IsVRActive)
@@ -225,7 +224,6 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log($"Project {project.Name}, file {file.Name}, processed {file.Processed}.");
             bool activateNextStepButtons = project.Files.Any(f => f.Processed);
             SetNextStepButtons(activateNextStepButtons);
         }
@@ -237,7 +235,6 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log($"Project {project.Name}, file {file.Name}, updated.");
             bool activateNextStepButtons = project.Files.Any(f => f.Processed);
             SetNextStepButtons(activateNextStepButtons);
         }

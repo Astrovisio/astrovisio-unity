@@ -131,8 +131,8 @@ namespace Astrovisio
 
             favouriteToggle.RegisterValueChangedCallback(evt =>
             {
-                Project.Favourite = evt.newValue;
-                _ = ProjectManager.UpdateProject(Project.Id, Project);
+                // The cached project changes only if the server accepts the new value.
+                _ = ProjectManager.UpdateProject(Project.Id, Project.Name, Project.Description, evt.newValue);
             });
         }
 
@@ -142,7 +142,6 @@ namespace Astrovisio
             {
                 UIManager.SetEditProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("EditButton clicked");
             });
         }
 
@@ -152,7 +151,6 @@ namespace Astrovisio
             {
                 UIManager.SetDuplicateProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("DuplicateButton clicked");
             });
         }
 
@@ -162,10 +160,8 @@ namespace Astrovisio
             {
                 UIManager.SetDeleteProject(Project);
                 evt.StopPropagation();
-                // Debug.Log("DeleteButton clicked");
             });
         }
-
 
     }
 

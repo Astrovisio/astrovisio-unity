@@ -43,7 +43,6 @@ namespace Astrovisio
         private DropdownField downsamplingDropdown;
         private Label processedPointsLabel;
         private Button processDataButton;
-        private int chipLabelCounter;
         private bool isReadyToProcessData;
         private Dictionary<string, VisualElement> paramRowVisualElement = new();
         private File currentFile;
@@ -82,7 +81,8 @@ namespace Astrovisio
             processDataButton = dataSettingsContainer.Q<Button>("ProcessDataButton");
             processDataButton.clicked += OnProcessDataClicked;
 
-            currentFile = Project.Files is { Count: > 0 } list ? list[0] : null;
+            // Same first file as ProjectViewController, so both panels start on the same file.
+            currentFile = Project.Files?.OrderBy(f => f.Order).FirstOrDefault();
 
             InitWarningLabel();
             InitParamsScrollView();
@@ -152,7 +152,6 @@ namespace Astrovisio
                         float value = 1f - (percentage / 100f);
                         currentFile.Downsampling = value;
 
-                        Debug.Log($"[Downsampling] Set to {percentage:0}% → value={value:0.##}");
                         _ = ProjectManager.UpdateFile(Project.Id, currentFile);
                         UpdateProcessDataButton();
                     }
@@ -169,13 +168,13 @@ namespace Astrovisio
         private void InitTotalPointsLabel()
         {
             processedPointsLabel = dataSettingsContainer.Q<VisualElement>("TotalContainer").Q<Label>("PointsNumberLabel");
-            processedPointsLabel.text = currentFile.TotalPoints.ToString();
+            processedPointsLabel.text = currentFile != null ? currentFile.TotalPoints.ToString() : "0";
         }
 
         private void InitProcessedPointsLabel()
         {
 
-            if (currentFile.Processed)
+            if (currentFile != null && currentFile.Processed)
             {
                 processedPointsLabel = dataSettingsContainer.Q<VisualElement>("ProcessedContainer").Q<Label>("PointsNumberLabel");
                 processedPointsLabel.text = currentFile.ProcessedPoints.ToString();
@@ -210,7 +209,6 @@ namespace Astrovisio
             else
             {
                 processDataButton.style.opacity = 0.5f;
-                ProjectSidebarController.SetNextStepButtons(false);
             }
         }
 
@@ -224,17 +222,18 @@ namespace Astrovisio
                 return;
             }
 
-            // 1) Count the active parameters
-            chipLabelCounter = currentFile.Variables
-                .Count(p => p.XAxis || p.YAxis || p.ZAxis);
-
-            // 2) Check which axes have been selected
+            // 1) Check which axes have been assigned
             bool xAxis = currentFile.Variables.Any(p => p.XAxis);
             bool yAxis = currentFile.Variables.Any(p => p.YAxis);
             bool zAxis = currentFile.Variables.Any(p => p.ZAxis);
 
-            // 3) If at least 3 parameters are active → OK, otherwise show warning
-            if (chipLabelCounter >= 3)
+            // 2) Count how many distinct axes have been assigned
+            int axesCount = (xAxis ? 1 : 0) + (yAxis ? 1 : 0) + (zAxis ? 1 : 0);
+
+            // 3) Processing needs all three axes. Counting flagged variables instead
+            // is not equivalent: three variables sharing one axis would pass the check
+            // and then produce a dataset with no Y or Z column at all.
+            if (axesCount == 3)
             {
                 isReadyToProcessData = true;
                 UpdateProcessDataButton();
@@ -243,9 +242,6 @@ namespace Astrovisio
             }
             isReadyToProcessData = false;
             UpdateProcessDataButton();
-
-            // 4) Count how many distinct axes have been selected
-            int axesCount = (xAxis ? 1 : 0) + (yAxis ? 1 : 0) + (zAxis ? 1 : 0);
 
             // 5) Determine the warning message
             switch (axesCount)
@@ -337,7 +333,6 @@ namespace Astrovisio
             {
                 if (!paramRowVisualElement.TryGetValue(variable.Name, out VisualElement row))
                 {
-                    // Debug.LogWarning($"Row not found for param: {paramName}");
                     continue;
                 }
 
@@ -360,7 +355,6 @@ namespace Astrovisio
                     labelChipLetter.text = "Z";
                 }
 
-                // Debug.Log($"Param: {paramName}, X: {param.XAxis}, Y: {param.YAxis}, Z: {param.ZAxis}");
             }
 
             HandleAxisControl();
@@ -384,7 +378,6 @@ namespace Astrovisio
                 {
                     continue;
                 }
-                // Debug.Log("Name: " + variable.Name + " - Selected: " + variable.Selected + " - X: " + variable.XAxis + " - Y: " + variable.YAxis + " - Z: " + variable.ZAxis);
 
                 TemplateContainer row = UIContextSO.sidebarParamRowTemplate.CloneTree();
                 row.Q<VisualElement>("LabelContainer").Q<Label>("LabelParam").text = variable.Name;
@@ -413,13 +406,11 @@ namespace Astrovisio
             }
         }
 
-
         // === Events ===
         private void OnProjectOpened(Project project)
         {
             if (Project.Id != project.Id)
             {
-                // Debug.Log("RETURNED");
                 return;
             }
 
@@ -431,7 +422,6 @@ namespace Astrovisio
         {
             if (Project.Id != project.Id)
             {
-                // Debug.Log("RETURNED");
                 return;
             }
 
@@ -441,7 +431,6 @@ namespace Astrovisio
 
         private void OnFileSelected(Project project, File file)
         {
-            // Debug.Log("I'm: " + Project.Name + " @ " + project.Name + " - " + file.Name);
 
             if (project == null || file == null || project.Id != Project.Id)
             {
@@ -450,7 +439,6 @@ namespace Astrovisio
 
             if (ReferenceEquals(currentFile, file))
             {
-                Debug.LogError("Return?");
                 return;
             }
 
@@ -470,21 +458,25 @@ namespace Astrovisio
                 return;
             }
 
-            // Debug.Log(ReferenceEquals(Project, project));
-            currentFile = ProjectManager.GetLocalFile(Project.Id, file.Id);
-            // Debug.Log(ReferenceEquals(currentFile, file));
-
-            if (Project.Id == project.Id && currentFile.Id == file.Id)
+            // Another file of the project was saved: the one on screen did not change.
+            if (currentFile == null || currentFile.Id != file.Id)
             {
-                Debug.Log($"Project name: {Project.Name} - File name: {currentFile.Name} updated.");
-                UpdateParamsScrollView();
-                UpdateChipLabel();
+                return;
             }
 
+            currentFile = ProjectManager.GetLocalFile(Project.Id, file.Id) ?? currentFile;
+            UpdateParamsScrollView();
+            UpdateChipLabel();
         }
 
         private void OnFileProcessed(Project project, File file, DataPack pack)
         {
+            if (project == null || file == null || project.Id != Project.Id
+                || currentFile == null || currentFile.Id != file.Id)
+            {
+                return;
+            }
+
             InitProcessedPointsLabel();
         }
 

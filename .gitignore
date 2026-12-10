@@ -36,6 +36,7 @@ ExportedObj/
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -87,3 +88,6 @@ Assets/_Astrovisio/Data
 _git
 Screenshots
 Assets/Silver Tau
+
+# Claude Code personal settings (permissions): per machine, never shared
+.claude/settings.local.json

@@ -93,10 +93,6 @@ namespace Astrovisio
                 fullScreenshotPath = Path.ChangeExtension(fullScreenshotPath, ".png");
             }
 
-            Debug.Log("Saving screenshot into: " + fullScreenshotPath);
-            Debug.Log(camera);
-
-
             if (camera == null)
             {
                 ScreenCapture.CaptureScreenshot(fullScreenshotPath);
@@ -156,7 +152,6 @@ namespace Astrovisio
             if (metadata != null)
             {
                 AddMetadataToPNG(fullScreenshotPath, metadata);
-                Debug.Log("Metadata written to PNG: " + fullScreenshotPath);
             }
 
             return fullScreenshotPath;
@@ -187,7 +182,6 @@ namespace Astrovisio
                 }
                 await Task.Delay(100);
             }
-            // Debug.LogWarning($"Timeout waiting for file: {filePath}");
         }
 
         /// <summary>
@@ -196,38 +190,26 @@ namespace Astrovisio
         public static void AddMetadataToPNG(string filePath, Dictionary<string, string> metadata)
         {
             string tempPath = filePath + ".tmp";
-            // Debug.Log("AddPngMetadata > filePath: " + filePath);
-            // Debug.Log("AddPngMetadata > tempPath: " + tempPath);
 
             try
             {
                 using (FileStream input = System.IO.File.OpenRead(filePath))
                 using (FileStream output = System.IO.File.OpenWrite(tempPath))
                 {
-                    // Debug.Log("Opening PngReader...");
                     PngReader pngr = new PngReader(input);
-                    // Debug.Log("PngReader opened!");
 
                     ImageInfo info = pngr.ImgInfo;
-                    // Debug.Log($"ImageInfo: rows={info.Rows}, cols={info.Cols}");
 
-                    // Debug.Log("Reading all rows with ReadRowsInt...");
                     ImageLines imdata = pngr.ReadRowsInt();
-
-                    // Debug.Log($"imdata null? {imdata == null}");
-                    // Debug.Log($"imdata.Nrows: {imdata.Nrows}");
-                    // Debug.Log($"imdata.ImgInfo: {imdata.ImgInfo}");
 
                     pngr.End();
 
-                    // Debug.Log("Creating PngWriter...");
                     PngWriter pngw = new PngWriter(output, info);
 
                     // Write all metadata to the new PNG file
                     foreach (var kv in metadata)
                     {
                         pngw.GetMetadata().SetText(kv.Key, kv.Value);
-                        Debug.Log("Added metadata: " + kv.Key + "=" + kv.Value);
                     }
 
                     for (int row = 0; row < info.Rows; row++)
@@ -236,18 +218,14 @@ namespace Astrovisio
                         pngw.WriteRow(imgline, row);
                     }
                     pngw.End();
-                    // Debug.Log("PngWriter end!");
                 }
 
                 // Replace the original file
-                // Debug.Log("Deleting the original file and renaming the temp file...");
                 System.IO.File.Delete(filePath);
                 System.IO.File.Move(tempPath, filePath);
-                // Debug.Log("Final PNG file updated!");
             }
             catch// (Exception ex)
             {
-                // Debug.LogError("Error in AddPngMetadata: " + ex);
                 if (System.IO.File.Exists(tempPath))
                 {
                     try { System.IO.File.Delete(tempPath); } catch { }

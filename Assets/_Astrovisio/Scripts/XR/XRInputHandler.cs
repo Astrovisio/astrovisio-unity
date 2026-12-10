@@ -117,8 +117,6 @@ namespace Astrovisio
 
         private void OnRightPrimaryButtonPressed()
         {
-            Debug.Log("START");
-            // SetDataInspector(true);
             // StartResetPosition();
             // ToggleDataInspector();
         }
@@ -136,8 +134,6 @@ namespace Astrovisio
 
         private void OnRightPrimaryButtonReleased()
         {
-            Debug.Log("STOP");
-            // SetDataInspector(false);
         }
 
         private void OnRightSecondaryButtonReleased()
@@ -195,18 +191,6 @@ namespace Astrovisio
         {
             // xrMenuUIController.TogglePanel();
             xrMenuPanel.TogglePanel();
-        }
-
-        private void SetDataInspector(bool state)
-        {
-            if (state)
-            {
-                RenderManager.Instance.SetDataInspector(true, true);
-            }
-            else
-            {
-                RenderManager.Instance.SetDataInspector(false, true);
-            }
         }
 
         private void ToggleHelp()

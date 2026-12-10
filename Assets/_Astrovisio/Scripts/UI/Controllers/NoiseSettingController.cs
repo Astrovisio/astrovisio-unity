@@ -52,6 +52,19 @@ namespace Astrovisio
             SettingsManager.Instance.OnSettingsAdd += OnSettingsAdd;
 
             Init();
+
+            // A panel opened after the render (the XR one) has missed OnFileRenderEnd.
+            if (RenderManager.Instance.renderedProject != null && RenderManager.Instance.renderedFile != null)
+            {
+                OnFileRenderEnd(RenderManager.Instance.renderedProject, RenderManager.Instance.renderedFile);
+            }
+        }
+
+        /// <summary>Detaches from the managers. Call it when the panel is destroyed before the app ends.</summary>
+        public void Dispose()
+        {
+            RenderManager.Instance.OnFileRenderEnd -= OnFileRenderEnd;
+            SettingsManager.Instance.OnSettingsAdd -= OnSettingsAdd;
         }
 
         private void OnFileRenderEnd(Project project, File file)
@@ -124,7 +137,6 @@ namespace Astrovisio
 
         private void HandleOnPointerUp(PointerCaptureOutEvent evt)
         {
-            // Debug.Log("HandleOnPointerUp");
             UpdateSettings();
         }
 
@@ -149,6 +161,11 @@ namespace Astrovisio
 
         private async void UpdateSettings()
         {
+            if (project == null || file == null)
+            {
+                return;
+            }
+
             if (SettingsManager.Instance.TryGetSettings(project.Id, file.Id, out settings))
             {
                 settings.Noise = noiseValue;

@@ -68,7 +68,6 @@ namespace Astrovisio
 
         private void OnSearchValueChanged(string obj)
         {
-            // Debug.Log(obj);
             isSearching = obj.Length > 0;
             searchValue = obj;
             UpdateHomeView();
@@ -122,8 +121,8 @@ namespace Astrovisio
 
             projectList.Sort((p1, p2) =>
             {
-                DateTime p1DateTime = (DateTime)(p1.LastOpened ?? p1.Created);
-                DateTime p2DateTime = (DateTime)(p2.LastOpened ?? p2.Created);
+                DateTime p1DateTime = p1.LastOpened ?? p1.Created ?? DateTime.MinValue;
+                DateTime p2DateTime = p2.LastOpened ?? p2.Created ?? DateTime.MinValue;
                 return p2DateTime.CompareTo(p1DateTime);
             });
 
@@ -131,36 +130,19 @@ namespace Astrovisio
             {
                 TemplateContainer projectRow = UIContextSO.projectRowTemplate.CloneTree();
 
-                // Debug.Log("AddProjectRows " + project.Name + " " + project.Id);
                 ProjectRowController projectRowController = new ProjectRowController(ProjectManager, UIManager, project, projectRow);
                 projectControllers[project.Id] = projectRowController;
 
                 projectRow.RegisterCallback<ClickEvent>(async evt =>
                 {
                     Project projectOpened = await ProjectManager.OpenProject(project.Id);
-
-                    UIManager.SetLoadingView(true);
-
-                    foreach (File file in projectOpened.Files)
+                    if (projectOpened == null)
                     {
-                        if (!file.Processed)
-                        {
-                            continue;
-                        }
-
-                        bool alreadyCached = RenderManager.Instance.TryGetDataContainer(projectOpened.Id, file.Id, out _);
-
-                        if (alreadyCached)
-                        {
-                            // Debug.Log($"[HomeView] Skip GetProcessedFile - cached: {file.Name} (P{projectOpened.Id}, F{file.Id})");
-                            continue;
-                        }
-
-                        // Debug.Log($"[HomeView] Cache miss, calling GetProcessedFile: {file.Name} (P{projectOpened.Id}, F{file.Id})");
-                        await ProjectManager.GetProcessedFile(projectOpened.Id, file.Id);
+                        // Could not be loaded; the error has been reported.
+                        return;
                     }
 
-                    UIManager.SetLoadingView(false);
+                    await ProjectManager.LoadProcessedFiles(projectOpened.Id);
                 });
 
                 target.Add(projectRow);
@@ -173,26 +155,28 @@ namespace Astrovisio
 
             DateTime now = DateTime.UtcNow;
             List<Project> projectList = ProjectManager.GetProjectList();
-            // Debug.Log(string.Join(", ", projectList.Select(p => p.Name)));
             // projectList = projectManager.GetFakeProjectList();
 
             // UnityEngine.Debug.Log(projectList.Count);
 
+            // Last activity = last opened, or created if never opened. Every project lands in
+            // exactly one group; one with no dates at all goes to the oldest group.
+            double DaysAgo(Project p)
+            {
+                DateTime? last = p.LastOpened ?? p.Created;
+                return last.HasValue ? (now - last.Value).TotalDays : double.MaxValue;
+            }
+
             List<Project> lastWeekProjectList = projectList
-                .Where(p => (p.LastOpened.HasValue && (now - p.LastOpened.Value).TotalDays <= 7) || (p.Created.HasValue && (now - p.Created.Value).TotalDays <= 7))
+                .Where(p => DaysAgo(p) <= 7)
                 .ToList();
 
             List<Project> lastMonthProjectList = projectList
-                .Where(p => p.LastOpened.HasValue)
-                .Where(p =>
-                {
-                    var daysAgo = (now - p.LastOpened.Value).TotalDays;
-                    return daysAgo > 7 && daysAgo <= 30;
-                })
+                .Where(p => DaysAgo(p) > 7 && DaysAgo(p) <= 30)
                 .ToList();
 
             List<Project> olderProjectList = projectList
-                .Where(p => p.LastOpened.HasValue && (now - p.LastOpened.Value).TotalDays > 30)
+                .Where(p => DaysAgo(p) > 30)
                 .ToList();
 
             if (lastWeekProjectList.Any())
@@ -224,7 +208,6 @@ namespace Astrovisio
 
             // foreach (var project in filteredProjects)
             // {
-            //     Debug.Log(project.Name);
             // }
 
             AddProjectRows(projectScrollView, filteredProjects, "");

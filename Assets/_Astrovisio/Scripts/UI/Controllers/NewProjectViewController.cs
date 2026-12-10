@@ -47,6 +47,35 @@ namespace Astrovisio
         private VisualElement root;
         private NewProjectFilesController newProjectfilesController;
 
+        /// <summary>
+        /// Floor for <see cref="MaxTotalFileBytes"/>, also used when the platform does
+        /// not report how much memory it has.
+        /// </summary>
+        private const long MinimumTotalFileBytes = 5L * 1024 * 1024 * 1024;
+
+        /// <summary>
+        /// Cap on the combined size of the selected files, derived from the machine.
+        /// </summary>
+        /// <remarks>
+        /// Half the installed RAM. Bytes on disk are a loose proxy for what a dataset
+        /// actually costs once loaded, so this is a stop against the absurd rather than
+        /// a recommended working range: the same file can expand to very different point
+        /// counts, and the point count is what the memory cost follows.
+        ///
+        /// It replaces a hardcoded 5 GB that was identical on a 16 GB laptop and a
+        /// 128 GB workstation, which made it both too tight and too loose depending on
+        /// where the app ran.
+        /// </remarks>
+        private static long MaxTotalFileBytes
+        {
+            get
+            {
+                // Total physical RAM in MB; 0 on platforms that cannot report it.
+                long installedBytes = (long)SystemInfo.systemMemorySize * 1024L * 1024L;
+                return Math.Max(installedBytes / 2, MinimumTotalFileBytes);
+            }
+        }
+
         public NewProjectViewController(ProjectManager projectManager, UIManager uiManager)
         {
             ProjectManager = projectManager;
@@ -140,14 +169,12 @@ namespace Astrovisio
                     // Skip if the file is already in the list
                     if (newProjectfilesController.Items.Any(file => file.Path == path))
                     {
-                        Debug.Log($"File already added: {path}");
                         continue;
                     }
 
                     System.IO.FileInfo sysInfo = new System.IO.FileInfo(path);
                     FileInfo fileInfo = new FileInfo(path, sysInfo.Name, sysInfo.Length);
                     newProjectfilesController.AddFile(fileInfo);
-                    // Debug.Log($"File added: {fileInfo.name} ({fileInfo.size} bytes) - {fileInfo.path}");
                 }
             }
 
@@ -156,18 +183,27 @@ namespace Astrovisio
 
         private void UpdateFilesSizeLabel()
         {
+            long totalBytes = newProjectfilesController.GetTotalSizeBytes();
+            long limitBytes = MaxTotalFileBytes;
+            bool overLimit = totalBytes > limitBytes;
+
             filesSizeLabel.text = newProjectfilesController.GetFormattedTotalSize();
 
-            bool overLimit = IsSizeOverLimit();
+            // Without this the only feedback is a greyed-out Continue with no stated
+            // reason, and the limit now varies by machine so it cannot be guessed.
+            filesSizeLabel.tooltip =
+                $"Limit on this machine: {NewProjectFilesController.FormatFileSize(limitBytes)}";
 
             continueButton.SetEnabled(!overLimit);
             filesSizeLabel.EnableInClassList("over", overLimit);
-        }
 
-        private bool IsSizeOverLimit()
-        {
-            const long maxSize = 5L * 1024 * 1024 * 1024;
-            return newProjectfilesController.GetTotalSizeBytes() > maxSize;
+            if (overLimit)
+            {
+                Debug.LogWarning(
+                    $"[NewProjectViewController] Selected files total "
+                    + $"{NewProjectFilesController.FormatFileSize(totalBytes)}, over the "
+                    + $"{NewProjectFilesController.FormatFileSize(limitBytes)} limit for this machine.");
+            }
         }
 
         private async void OnContinueClickedHandler()
@@ -177,7 +213,6 @@ namespace Astrovisio
 
         private async Task OnContinueClicked()
         {
-            // Debug.LogWarning("OnContinueClicked()");
             string name = projectNameField?.value ?? "<empty>";
             string description = projectDescriptionField?.value ?? "<empty>";
             string[] paths = newProjectfilesController.Items
@@ -186,57 +221,21 @@ namespace Astrovisio
 
             try
             {
-                Project createdProject = await ProjectManager.CreateProject(name, description, paths, false);
+                // Orders the new files as listed here, and shows the loader meanwhile.
+                Project createdProject = await ProjectManager.CreateProject(name, description, paths);
                 if (createdProject == null)
                 {
-                    UIManager.SetLoadingView(false);
                     return;
                 }
-
-                // TODO: Back-end should popolate order, not front-end
-                List<FileInfo> fileList = newProjectfilesController.GetFileList();
-
-                // Debug.Log("=== createdProject.Files ===");
-                // foreach (var f in createdProject.Files)
-                //     Debug.Log($"{f.Name} | {f.Path} | {f.Size} | Order={f.Order}");
-
-                // Debug.Log("=== fileList ===");
-                // foreach (var f in fileList)
-                //     Debug.Log($"{f.Name} | {f.Path} | {f.Size}");
-
-                // int[] fileIdOrder = new int[createdProject.Files.Count];
-
-                if (createdProject.Files != null && createdProject.Files.Count > 0 && fileList.Count == createdProject.Files.Count)
-                {
-                    for (int i = 0; i < fileList.Count; i++)
-                    {
-                        // Debug.Log($"{createdProject.Files.Count} @ {createdProject.Files[i].Order} @ {createdProject.Files[i].Name}");
-                        File file = createdProject.Files.FirstOrDefault(f => (f.Name + "." + f.Type) == fileList[i].Name); //  && f.Size == fileList[i].Size
-                        if (file != null)
-                        {
-                            file.Order = i;
-                            await ProjectManager.UpdateFile(createdProject.Id, file);
-                            // Debug.Log("Done: " + file.Order + " - " + file.Name);
-
-                            // fileIdOrder[i] = file.Id;
-                        }
-                    }
-                }
-
-                // createdProject.order
-                // _ = ProjectManager.UpdateProject(createdProject.Id, createdProject);
-
-                UIManager.SetLoadingView(false);
 
                 OnExit();
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[OnContinueClicked] {ex.Message}");
+                Debug.LogError($"[OnContinueClicked] {ApiException.Describe(ex)}");
                 throw;
             }
         }
-
 
         private void OnCancelClicked()
         {

@@ -47,6 +47,7 @@ namespace Astrovisio
 
         public void SetProjectToDuplicate(Project project)
         {
+            Dispose(); // Opened twice without closing: subscribe only once.
             continueButton.clicked += OnContinueClicked;
             cancelButton.clicked += OnCancelClicked;
             projectToDuplicate = project;
@@ -56,7 +57,6 @@ namespace Astrovisio
 
         private void OnContinueClicked()
         {
-            // Debug.Log("OnContinueClicked");
             _ = ProjectManager.DuplicateProject(nameTextLabel.value, descriptionTextLabel.value, projectToDuplicate);
             Root.RemoveFromClassList("active");
             Dispose();
@@ -64,13 +64,12 @@ namespace Astrovisio
 
         private void OnCancelClicked()
         {
-            // Debug.Log("OnCancelClicked");
             projectToDuplicate = null;
             Root.RemoveFromClassList("active");
             Dispose();
         }
 
-        private void Dispose()
+        public void Dispose()
         {
             continueButton.clicked -= OnContinueClicked;
             cancelButton.clicked -= OnCancelClicked;

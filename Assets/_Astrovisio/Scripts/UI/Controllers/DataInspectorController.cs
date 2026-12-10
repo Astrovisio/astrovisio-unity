@@ -36,7 +36,6 @@ namespace Astrovisio
             Root = root;
 
             paramScrollView = Root.Q<ScrollView>("ParamScrollView");
-            // Debug.Log(paramScrollView);
 
             SetVisibility(false);
         }
@@ -69,7 +68,6 @@ namespace Astrovisio
             label.text = text;
             label.AddToClassList("param-row");
             paramScrollView.Add(label);
-            // Debug.Log(text);
         }
 
     }
