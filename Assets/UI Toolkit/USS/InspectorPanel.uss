@@ -274,17 +274,43 @@
     max-height: 16px;
 }
 
-#Root > #BodyContainer > #DataInspectorContainer > #DataInspectorScollView > #DataInfoTextField {
-    border-top-width: 0;
-    border-right-width: 0;
-    border-bottom-width: 0;
-    border-left-width: 0;
+/* Data info: one row a column, the name muted on the left and the value on the right. */
+.inspector-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 3px 6px;
 }
 
-#Root > #BodyContainer > #DataInspectorContainer > #DataInspectorScollView > #DataInfoTextField > #unity-text-input {
-    padding-top: 0;
-    padding-right: 0;
-    padding-bottom: 0;
-    padding-left: 0;
-    background-color: rgba(255, 255, 255, 0);
+/* A thin line above every row but the first: USS has no :last-child. */
+.inspector-row--separated {
+    border-top-width: 1px;
+    border-top-color: var(--grey-400);
+}
+
+.inspector-row__key {
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    margin-right: 8px;
+    padding: 0;
+    color: var(--grey-700);
+    -unity-text-align: middle-left;
+}
+
+.inspector-row__value {
+    flex-shrink: 0;
+    padding: 0;
+    color: var(--black);
+    -unity-font-definition: url("project://database/Assets/UI%20Toolkit/Fonts/Space_Mono/SpaceMono-Bold.ttf?fileID=12800000&guid=98c36e2b9365b974e845c4058050e5fc&type=3#SpaceMono-Bold");
+    -unity-text-align: middle-right;
+}
+
+.inspector-empty {
+    padding: 0;
+    margin-top: 8px;
+    color: var(--grey-700);
+    -unity-font-style: italic;
+    -unity-text-align: middle-center;
 }

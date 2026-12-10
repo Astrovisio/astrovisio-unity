@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Globalization;
 using System.Text;
 using CatalogData;
 using UnityEngine;
@@ -44,7 +45,8 @@ namespace Astrovisio
         private Button processButton;
         private Toggle isolateSelectionToggle;
         private ScrollView inspectorInfoScrollView;
-        private TextField dataInfoTextField;
+        // The data info as plain text, for the copy button.
+        private string dataInfoText = string.Empty;
         private Button copyButton;
 
         // === Local ===
@@ -99,7 +101,6 @@ namespace Astrovisio
             processButton = Root.Q<Button>("ProcessButton");
             isolateSelectionToggle = Root.Q<VisualElement>("IsolateContainer")?.Q<Toggle>();
             inspectorInfoScrollView = Root.Q<ScrollView>("DataInspectorScollView");
-            dataInfoTextField = inspectorInfoScrollView.Q<TextField>("DataInfoTextField");
             copyButton = Root.Q<Button>("CopyButton");
 
             processButton.clicked += async () =>
@@ -123,8 +124,6 @@ namespace Astrovisio
                 DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
                 dataRenderer.GetAstrovidioDataSetRenderer().DataMapping.isolateSelection = value;
             });
-
-            dataInfoTextField.value = string.Empty;
 
             // Shape
             SetSelectionMode(SelectionMode.Sphere);
@@ -166,11 +165,7 @@ namespace Astrovisio
             {
                 copyButton.clicked += () =>
                 {
-                    if (dataInfoTextField != null)
-                    {
-                        string valueToCopy = $"Aggregation mode: {aggregationMode}\n\n" + dataInfoTextField.value;
-                        GUIUtility.systemCopyBuffer = valueToCopy;
-                    }
+                    GUIUtility.systemCopyBuffer = $"Aggregation mode: {aggregationMode}\n\n" + dataInfoText;
                 };
             }
 
@@ -276,20 +271,16 @@ namespace Astrovisio
             }
 
             string[] headers = dataRenderer.GetDataContainer().DataPack.Columns;
-            float[] info = obj;
-            // Null when the selection contains no points
-            string[] data = info == null ? new[] { "No points selected" } : new string[info.Length];
-            for (int i = 0; info != null && i < info.Length; i++)
-            {
-                data[i] = headers[i] + ": " + info[i];
-            }
+            // Null when the selection contains no points. Six significant digits, in
+            // scientific notation when the value calls for it, with a point whatever the locale.
+            string[] values = obj == null ? null : Array.ConvertAll(obj, value => value.ToString("G6", CultureInfo.InvariantCulture));
 
             processButton.schedule
                 .Execute(() =>
                 {
                     if (selectionState)
                     {
-                        SetInspectorInfo(data);
+                        SetInspectorInfo(headers, values);
                     }
 
                     processButton.text = "Process";
@@ -387,21 +378,47 @@ namespace Astrovisio
             isolateSelectionToggle.value = state;
         }
 
-        private void SetInspectorInfo(string[] data)
+        /// <summary>
+        /// Shows one row a column, its name on the left and its value on the right, or a
+        /// note when <paramref name="values"/> is null (no points selected).
+        /// </summary>
+        private void SetInspectorInfo(string[] headers, string[] values)
         {
-            dataInfoTextField.value = string.Empty;
+            inspectorInfoScrollView.Clear();
 
-            StringBuilder stringBuilder = new StringBuilder();
-            for (int i = 0; i < data.Length; i++)
+            if (values == null)
             {
-                if (i > 0)
-                {
-                    stringBuilder.AppendLine();
-                }
-                stringBuilder.Append(data[i]);
+                dataInfoText = "No points selected";
+                Label empty = new Label(dataInfoText);
+                empty.AddToClassList("inspector-empty");
+                inspectorInfoScrollView.Add(empty);
+                return;
             }
 
-            dataInfoTextField.value = stringBuilder.ToString();
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < values.Length; i++)
+            {
+                VisualElement row = new VisualElement();
+                row.AddToClassList("inspector-row");
+                row.EnableInClassList("inspector-row--separated", i > 0);
+
+                Label key = new Label(headers[i]);
+                key.AddToClassList("inspector-row__key");
+                row.Add(key);
+
+                Label value = new Label(values[i]);
+                value.AddToClassList("inspector-row__value");
+                row.Add(value);
+
+                inspectorInfoScrollView.Add(row);
+
+                if (i > 0)
+                {
+                    text.AppendLine();
+                }
+                text.Append(headers[i]).Append(": ").Append(values[i]);
+            }
+            dataInfoText = text.ToString();
         }
 
         public void Reset()
