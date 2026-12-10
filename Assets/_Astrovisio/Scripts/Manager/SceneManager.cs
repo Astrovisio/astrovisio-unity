@@ -130,7 +130,7 @@ namespace Astrovisio
         {
             DataRenderer dataRenderer = renderManager != null ? renderManager.DataRenderer : null;
             // AstrovisioDataSetRenderer datasetRenderer = dataRenderer != null ? dataRenderer.GetAstrovidioDataSetRenderer() : null;
-            AxesCanvasHandler axesHandler = dataRenderer.axesCanvasHandler;
+            AxesCanvasHandler axesHandler = dataRenderer != null ? dataRenderer.axesCanvasHandler : null;
 
             // AxesCanvasHandler axesHandler = datasetRenderer != null ? datasetRenderer.GetComponentInChildren<AxesCanvasHandler>(true) : null;
 

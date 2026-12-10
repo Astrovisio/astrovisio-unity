@@ -1,0 +1,287 @@
+/* Frame for the world-space XR panels. The content is the desktop component itself,
+   styled by its own USS; colour variables come from the theme assigned to the XR
+   PanelSettings (UI Toolkit/UnityThemes/DarkMode.tss), the same as the desktop. */
+
+.xr-panel {
+    width: 100%;
+    height: 100%;
+}
+
+.xr-panel__content,
+.xr-panel__content > #Root {
+    flex-grow: 1;
+}
+
+/* Same icon and size as the desktop close buttons (ProjectButton, ReadMoreView). */
+.xr-panel__close {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: var(--transparent);
+    background-image: url("../../../UI Toolkit/Icons/Close.svg");
+    -unity-background-image-tint-color: var(--grey-700);
+}
+
+.xr-panel__close:hover {
+    -unity-background-image-tint-color: var(--accent-100);
+}
+
+/* A frame like the desktop noise panel, for the XR panels that have no desktop component. */
+.xr-card {
+    background-color: var(--grey-200);
+    border-radius: 16px;
+    padding: 16px;
+}
+
+.xr-card__title {
+    -unity-font-definition: url("../../../UI Toolkit/Fonts/Space_Grotesk/static/SpaceGrotesk-Bold.ttf");
+    font-size: 14px;
+    color: var(--black);
+    margin: 0 0 16px 0;
+    padding: 0;
+}
+
+/* Reel: the reel header of the desktop sidebar, arrows included (their file names are swapped). */
+.xr-reel__nav {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    height: 48px;
+    padding: 12px;
+    border-radius: 8px;
+    background-color: var(--grey-150);
+}
+
+.xr-reel__button {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: var(--transparent);
+    -unity-background-image-tint-color: var(--grey-700);
+}
+
+.xr-reel__button:hover {
+    -unity-background-image-tint-color: var(--accent-100);
+}
+
+.xr-reel__button--prev {
+    background-image: url("../../../UI Toolkit/Icons/Icon-Reel-Arrow-Right.svg");
+}
+
+.xr-reel__button--next {
+    background-image: url("../../../UI Toolkit/Icons/Icon-Reel-Arrow-Left.svg");
+}
+
+.xr-reel__label {
+    flex-grow: 1;
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("../../../UI Toolkit/Fonts/Space_Grotesk/static/SpaceGrotesk-Medium.ttf");
+    font-size: 12px;
+    color: var(--grey-800);
+}
+
+/* Values: there is no keyboard in the headset, so the fields are read only (XRPanelUITK)
+   and drawn like the reel label rather than as inputs. Where the desktop styles a field by
+   id, which outranks a class, its selector is repeated with .xr-value added. */
+.xr-value.unity-base-text-field {
+    border-width: 0;
+    border-radius: 8px;
+    background-color: var(--grey-150);
+}
+
+.xr-value.unity-base-text-field > .unity-base-text-field__input {
+    background-color: var(--transparent);
+    color: var(--grey-800);
+}
+
+.xr-value.unity-base-text-field > .unity-base-text-field__input > .unity-text-element--inner-input-field-component,
+#Root > #NoiseInputField.xr-value > #unity-text-input > .unity-text-element--inner-input-field-component,
+#Root > #BodyContainer > #SizeContainer > #SizeInputFloatField.xr-value > #unity-text-input > .unity-text-element--inner-input-field-component {
+    -unity-font-definition: url("../../../UI Toolkit/Fonts/Space_Grotesk/static/SpaceGrotesk-Medium.ttf");
+    font-size: 12px;
+    -unity-text-align: middle-center;
+    color: var(--grey-800);
+}
+
+#SliderMinMaxRoot > #FloatFieldsElement > .min-max-container > .min-max-slider-input.xr-value,
+#RestFrequencyPanelRoot > #DoubleFieldContainer > #DoubleField.xr-value {
+    border-radius: 8px;
+}
+
+/* Inspector: the desktop slider that stands in for typing the selection size. */
+.xr-slider {
+    margin: 8px 0 0 0;
+}
+
+/* Settings: the list keeps its size (its height is the prefab's, set by XRSettingsPanelUITK);
+   the panel grows when the detail opens beside it. */
+.xr-settings__sidebar {
+    width: 280px;
+}
+
+/* On the white header of the desktop accordion, centred on its title. */
+.xr-settings__sidebar > .xr-panel__close {
+    top: 18px;
+    -unity-background-image-tint-color: var(--grey-200);
+}
+
+.xr-settings__sidebar > .xr-panel__close:hover {
+    -unity-background-image-tint-color: var(--accent-100);
+}
+
+/* Menu */
+.xr-menu {
+    background-color: var(--grey-150);
+    border-radius: 16px;
+    padding: 16px;
+}
+
+.xr-menu__header {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.xr-menu__title {
+    margin: 0;
+}
+
+/* Exit VR: a quit icon that, under the ray, widens to the left, turns red and says what it does. */
+.xr-menu__exit {
+    flex-direction: row-reverse;
+    align-items: center;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0 4px;
+    border-width: 0;
+    border-radius: 4px;
+    overflow: hidden;
+    background-color: var(--grey-200);
+    transition-property: width, background-color;
+    transition-duration: 0.2s;
+    transition-timing-function: ease-out;
+}
+
+.xr-menu__exit:hover {
+    width: 84px;
+    background-color: var(--red);
+}
+
+.xr-menu__exit:active {
+    background-color: var(--red-h);
+}
+
+/* 24 px like the symbols of the 32 px bar icons. */
+.xr-menu__exit-icon {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    background-image: url("../../../UI Toolkit/Icons/exit_to_app_24dp_FILL0_wght400_GRAD0_opsz24.svg");
+    -unity-background-image-tint-color: var(--grey-800);
+    transition-property: -unity-background-image-tint-color;
+    transition-duration: 0.2s;
+}
+
+.xr-menu__exit:hover > .xr-menu__exit-icon {
+    -unity-background-image-tint-color: var(--black);
+}
+
+.xr-menu__exit-label {
+    flex-shrink: 0;
+    margin: 0 6px 0 0;
+    padding: 0;
+    opacity: 0;
+    white-space: nowrap;
+    color: var(--black);
+    -unity-font-definition: url("../../../UI Toolkit/Fonts/Space_Grotesk/static/SpaceGrotesk-Medium.ttf");
+    font-size: 12px;
+    transition-property: opacity;
+    transition-duration: 0.2s;
+}
+
+.xr-menu__exit:hover > .xr-menu__exit-label {
+    opacity: 1;
+}
+
+.xr-menu__line {
+    height: 1px;
+    margin: 12px 0;
+    background-color: var(--grey-300);
+}
+
+.xr-menu__buttons {
+    flex-direction: row;
+    justify-content: space-between;
+}
+
+/* The icons are drawn the same size: the 32 px bar icons of the desktop fill the button,
+   the 16 px ones, which have no margin, are drawn at 24 px in its middle. */
+.xr-menu__button {
+    align-items: center;
+    justify-content: center;
+    margin: 0;
+    padding: 0;
+}
+
+.xr-menu__icon {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+#SettingsButton > #Icon,
+#ReelsButton > #Icon {
+    width: 24px;
+    height: 24px;
+}
+
+#SettingsButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/discover_tune.svg");
+}
+
+#NoiseButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/noise-bar-icon.svg");
+}
+
+#ScreenshotButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/screenshot-bar-icon.svg");
+}
+
+#RecorderButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/screenrecorder-bar-icon.svg");
+}
+
+#ReelsButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/transition_slide.svg");
+}
+
+#AxisButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/Icon-Axes.svg");
+}
+
+#InspectorButton > #Icon {
+    background-image: url("../../../UI Toolkit/Icons/datainspector-bar-icon.svg");
+}
+
+.xr-menu__info {
+    height: 16px;
+    margin: 12px 0 0 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("../../../UI Toolkit/Fonts/Space_Mono/SpaceMono-Regular.ttf");
+    font-size: 12px;
+    color: var(--grey-700);
+}

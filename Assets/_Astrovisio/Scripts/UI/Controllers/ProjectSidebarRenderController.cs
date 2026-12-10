@@ -205,6 +205,17 @@ namespace Astrovisio
             SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
         }
 
+        /// <summary>
+        /// Shows the reel's current file without rendering it again: the XR settings panel
+        /// opens on what is already on screen and follows the reel from there.
+        /// </summary>
+        public void Refresh()
+        {
+            UpdateCurrentFile();
+            UpdateSidebar();
+            CloseSettingsPanel();
+        }
+
         private void UpdateCurrentFile()
         {
             int? fileId = RenderManager.Instance.GetReelCurrentFileId(Project.Id);

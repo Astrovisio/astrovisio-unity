@@ -64,6 +64,20 @@ namespace Astrovisio
             RenderManager.Instance.OnFileRenderEnd += OnFileRenderEnd;
 
             Init();
+
+            // Built while a dataset is on screen (the XR panel opens then): start from it.
+            TryHookToCurrentKDTree();
+            if (_subscribedKDTree != null)
+            {
+                SetBodyVisible(_subscribedKDTree.IsReady);
+            }
+        }
+
+        public void Dispose()
+        {
+            RenderManager.Instance.OnFileRenderStart -= OnFileRenderStart;
+            RenderManager.Instance.OnFileRenderEnd -= OnFileRenderEnd;
+            Unhook();
         }
 
         private void Init()
@@ -165,8 +179,14 @@ namespace Astrovisio
 
         private void OnInitializationPerformed()
         {
-            bodyContainer.style.display = DisplayStyle.Flex;
-            skeletonContainer.style.display = DisplayStyle.None;
+            SetBodyVisible(true);
+        }
+
+        /// <summary>The settings once the KD-tree is built, a placeholder until then.</summary>
+        private void SetBodyVisible(bool visible)
+        {
+            bodyContainer.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            skeletonContainer.style.display = visible ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         public void InitInspectorSettings(SelectionMode selectionMode, float selectionSize, string selectionFunction)
@@ -197,19 +217,13 @@ namespace Astrovisio
         private void OnFileRenderStart(Project project, File file)
         {
             Unhook();
-
-            bodyContainer.style.display = DisplayStyle.None;
-            skeletonContainer.style.display = DisplayStyle.Flex;
+            SetBodyVisible(false);
         }
 
         private void OnFileRenderEnd(Project project, File file)
         {
             Reset();
             TryHookToCurrentKDTree();
-
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            KDTreeComponent kDTreeComponent = dataRenderer.GetKDTreeComponent();
-            kDTreeComponent.OnInitializationPerformed += OnInitializationPerformed;
         }
 
         private void TryHookToCurrentKDTree()
@@ -235,15 +249,19 @@ namespace Astrovisio
 
             _subscribedKDTree = kd;
             _subscribedKDTree.OnSelectionPerformed += OnSelectionPerformed;
+            _subscribedKDTree.OnInitializationPerformed += OnInitializationPerformed;
         }
 
         private void Unhook()
         {
-            if (_subscribedKDTree == null)
+            // ReferenceEquals: the C# events must be released even when Unity already
+            // destroyed the old KD-tree.
+            if (ReferenceEquals(_subscribedKDTree, null))
             {
                 return;
             }
             _subscribedKDTree.OnSelectionPerformed -= OnSelectionPerformed;
+            _subscribedKDTree.OnInitializationPerformed -= OnInitializationPerformed;
             _subscribedKDTree = null;
         }
 
@@ -389,6 +407,10 @@ namespace Astrovisio
         public void Reset()
         {
             selectionState = false;
+            // The fields show the defaults too, and a later shape change keeps the default size.
+            selectionSize = defaultSelectionSize;
+            sizeInputFloatField?.SetValueWithoutNotify(defaultSelectionSize);
+            mediaDropdownField?.SetValueWithoutNotify(AggregationMode.Average.ToString());
             SetSelectionMode(SelectionMode.Sphere);
             SetSelectionSize(defaultSelectionSize);
             SetAggregationMode(AggregationMode.Average);
