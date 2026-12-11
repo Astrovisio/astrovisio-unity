@@ -38,20 +38,16 @@ To enable VR functionality:
 
 ## Project Setup
 
-Clone the **main** branch of the repository and open the project with **Unity 6000.0.43.f1**, all dependencies will solve automatically.
-
->***Known Issue***
->Updating Unity minor version causes problems with VR stereoscopic rendering: 
->the data point cloud is not rendered on the right eye.
+Clone the **main** branch of the repository and open the project with **Unity 6000.3.30f1** (6.3 LTS), all dependencies will solve automatically.
 
 The MainScene is Assets\\_Astrovisio\\Scenes\\MainScene.unity
 
 ## Video Recording
 
 The video recording feature is implemented using [NSR - Screen Recorder](https://assetstore.unity.com/packages/tools/integration/nsr-screen-recorder-cross-platform-video-capture-256062).
-Since *NSR - Screen Recorder* is a payed plugin, it is not included in this repository.
+Since *NSR - Screen Recorder* is a paid plugin, it is not included in this repository.
 
-The **video_recording** branch includes all the code that connects *NSR - Screen Recorder* to Astrovisio, but not the plugin itself.
+The **recorder** branch includes all the code that connects *NSR - Screen Recorder* to Astrovisio, but not the plugin itself.
 
 >**KNOWN ISSUE**: The *NSR - Screen Recorder* version used is 1.8.2. Due to compatibility issues with some iOS specific includes we had to remove the following .cs file: .\Assets\Silver Tau\NSR\Editor\IOSBitcodePostprocessor.cs
 
@@ -60,7 +56,7 @@ The **video_recording** branch includes all the code that connects *NSR - Screen
 ## Release
 
 #### How to Run
-1. Download the latest version from the [Releases] section.
+1. Download the latest version from the [Releases](https://github.com/Astrovisio/astrovisio-unity/releases) section.
 2. Extract the downloaded `.zip` archive.
 3. Open the extracted folder.
 4. **Double-click on `Astrovisio.exe`** to launch the application.
@@ -68,7 +64,7 @@ The **video_recording** branch includes all the code that connects *NSR - Screen
 > ⚠️ Ensure that Docker + AstroAPI are running before launching.  
 > 🎮 VR headset is optional – required only for immersive data visualization.
 
-The [User Manual](./UserManual/). can be found in the ./UserManual folder in this repository.
+The [User Manual](./UserManual/) can be found in the ./UserManual folder in this repository.
 
 ## Notice
 
