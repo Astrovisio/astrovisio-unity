@@ -62,7 +62,6 @@ namespace Astrovisio
 
         private void OnExitClicked()
         {
-            // Debug.Log("OnExitClicked");
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -72,7 +71,6 @@ namespace Astrovisio
 
         private void OnRetryClicked()
         {
-            Debug.Log("OnRetryClicked");
             Root.RemoveFromClassList("active");
             ProjectManager.FetchAllProjects();
         }

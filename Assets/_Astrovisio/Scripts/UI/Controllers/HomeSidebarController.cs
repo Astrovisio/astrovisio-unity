@@ -79,7 +79,6 @@ namespace Astrovisio
 
         private void OnSearchValueChanged(string newValue)
         {
-            // Debug.Log("Search updated: " + newValue);
             SearchValueChanged?.Invoke(newValue);
         }
 
@@ -114,45 +113,42 @@ namespace Astrovisio
                     continue;
                 }
 
-                // Debug.Log("Checking project " + project.Name);
-
                 TemplateContainer favouriteProjectTemplate = UIContextSO.favouriteProjectButton.CloneTree();
 
                 Button favouriteButton = favouriteProjectTemplate.Q<Button>();
                 favouriteButton.text = project.Name;
 
-                favouriteButton.clicked += () =>
+                // Same as opening from Home: without the datasets, Render has nothing to show.
+                favouriteButton.clicked += async () =>
                 {
-                    // Debug.Log(project.Name);
-                    _ = ProjectManager.OpenProject(project.Id);
+                    Project projectOpened = await ProjectManager.OpenProject(project.Id);
+                    if (projectOpened != null)
+                    {
+                        await ProjectManager.LoadProcessedFiles(projectOpened.Id);
+                    }
                 };
 
                 favouritesScrollView.Add(favouriteProjectTemplate);
             }
         }
 
-
         private void OnProjectUpdated(Project project)
         {
-            // Debug.Log("OnProjectUpdated");
             UpdateFavouriteScrollView();
         }
 
         private void OnProjectCreated(Project project)
         {
-            // Debug.Log("OnProjectCreated");
             UpdateFavouriteScrollView();
         }
 
         private void OnProjectFetched(List<Project> list)
         {
-            // Debug.Log("OnProjectFetched");
             UpdateFavouriteScrollView();
         }
 
         private void OnProjectDeleted(Project project)
         {
-            // Debug.Log("OnProjectDeleted");
             UpdateFavouriteScrollView();
         }
 

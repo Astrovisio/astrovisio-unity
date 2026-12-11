@@ -110,21 +110,17 @@ namespace Astrovisio
 
             listView.makeItem = () =>
             {
-                // Debug.Log("[FilesController] makeItem: creating row VisualElement");
 
                 VisualElement ve = UIContextSO.listItemFileStateTemplate.CloneTree();
 
                 ve.RegisterCallback<ClickEvent>(evt =>
                 {
-                    // Debug.Log("[FilesController] Row clicked");
 
                     if (onClickAction == null)
                     {
                         Debug.LogWarning("[FilesController] onClickAction is null; skipping invocation");
                         return;
                     }
-
-                    // Debug.Log($"[FilesController] userData is {(ve.userData == null ? "null" : ve.userData.GetType().Name)}");
 
                     if (ve.userData is FileState item)
                     {
@@ -139,7 +135,6 @@ namespace Astrovisio
 
                 return ve;
             };
-
 
             listView.bindItem = (listItemVisualElement, i) =>
             {
@@ -180,15 +175,18 @@ namespace Astrovisio
                     FileState current = entry;
                     deleteButton.clickable = new Clickable(async () =>
                     {
-                        // Debug.LogWarning(Project.Files.Count);
                         if (Project.Files.Count <= 1)
                         {
                             Debug.LogWarning("Can't remove the last file.");
                             return;
                         }
 
-                        // Remove file
-                        await ProjectManager.RemoveFile(Project.Id, current.file.Id);
+                        // Remove file. On a failure (already reported) the row stays: the
+                        // file is still in the project.
+                        if (!await ProjectManager.RemoveFile(Project.Id, current.file.Id))
+                        {
+                            return;
+                        }
                         RemoveFile(current);
 
                         // Update order
@@ -203,13 +201,10 @@ namespace Astrovisio
                 }
             };
 
-
             listView.itemIndexChanged += (oldIndex, newIndex) =>
             {
-                Debug.Log("itemIndexChanged");
                 onUpdateAction?.Invoke();
                 listView.RefreshItems();
-                // PrintListView();
             };
         }
 
@@ -314,7 +309,6 @@ namespace Astrovisio
 
         private void UpdateFileCounter()
         {
-            // Debug.Log("File counter: " + Project.Files.Count);
             fileCounterLabel.text = $"Files ({Project.Files.Count})";
         }
 
@@ -340,13 +334,6 @@ namespace Astrovisio
                         continue;
                     }
 
-                    // Skip if the file is already in the list
-                    if (fileList.Any(file => file.Path == path))
-                    {
-                        Debug.Log($"File already added: {path}");
-                        continue;
-                    }
-
                     string relativePath = "data/" + Path.GetFileName(path);
 
                     File fileAdded = await ProjectManager.AddFile(Project.Id, relativePath);
@@ -354,14 +341,16 @@ namespace Astrovisio
                     {
                         return;
                     }
-                    // fileAdded.Order = fileList.Count - 1;
-                    // ProjectManager.UpdateFile(Project.Id, fileAdded);
 
+                    // AddFile returns the existing file when the project already has it
+                    if (fileList.Any(file => file.file?.Id == fileAdded.Id))
+                    {
+                        continue;
+                    }
 
                     FileInfo fileInfo = new FileInfo(fileAdded.Path, fileAdded.Name, fileAdded.Size);
                     FileState fileState = new FileState(fileInfo, fileAdded, false);
                     AddFile(fileState);
-                    Debug.Log($"File added: {fileState.Name} ({fileState.Size} bytes) - {fileState.Path} @ Order {fileAdded.Order}");
                 }
             }
         }
@@ -379,29 +368,6 @@ namespace Astrovisio
         public void Dispose()
         {
             ProjectManager.ProjectUpdated -= OnProjectUpdated;
-        }
-
-        public void PrintListView()
-        {
-            if (listView?.itemsSource == null)
-            {
-                Debug.LogWarning("ListView or itemsSource is null.");
-                return;
-            }
-
-            Debug.Log($"[ListView] Count = {listView.itemsSource.Count}");
-
-            for (int i = 0; i < listView.itemsSource.Count; i++)
-            {
-                if (listView.itemsSource[i] is FileState fileState)
-                {
-                    Debug.Log($"[{i}] FileState -> Name={fileState.fileInfo.Name}, Size={fileState.fileInfo.Size}, Path={fileState.fileInfo.Path}, State={fileState.processed}");
-                }
-                else
-                {
-                    Debug.Log($"[{i}] {listView.itemsSource[i]}");
-                }
-            }
         }
 
     }

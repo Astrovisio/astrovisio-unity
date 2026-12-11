@@ -1,0 +1,9 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The desktop panel as is: the XR version only adds what a floating panel needs. -->
+    <engine:Template name="NoisePanel" src="../../../UI Toolkit/Components/NoisePanel.uxml" />
+    <Style src="XRPanel.uss" />
+    <engine:VisualElement name="XRRoot" class="xr-panel">
+        <engine:Instance template="NoisePanel" name="NoisePanel" class="xr-panel__content" />
+        <engine:Button name="CloseButton" class="xr-panel__close" />
+    </engine:VisualElement>
+</engine:UXML>

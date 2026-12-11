@@ -1,0 +1,13 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- No desktop panel to reuse: the reel header of the desktop sidebar, in a card like the noise panel. -->
+    <Style src="XRPanel.uss" />
+    <engine:VisualElement name="XRRoot" class="xr-panel xr-card">
+        <engine:Label text="Reels" class="xr-card__title" />
+        <engine:VisualElement class="xr-reel__nav">
+            <engine:Button name="PrevReelButton" class="xr-reel__button xr-reel__button--prev" />
+            <engine:Label name="ReelLabel" text="File name" class="xr-reel__label" />
+            <engine:Button name="NextReelButton" class="xr-reel__button xr-reel__button--next" />
+        </engine:VisualElement>
+        <engine:Button name="CloseButton" class="xr-panel__close" />
+    </engine:VisualElement>
+</engine:UXML>

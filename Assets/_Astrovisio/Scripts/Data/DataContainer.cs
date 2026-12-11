@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Astrovisio
@@ -46,7 +47,15 @@ namespace Astrovisio
         public float ZMaxThreshold { private set; get; }
 
         // Utils
-        public float[][] TransposedData { private set; get; }
+        /// <summary>
+        /// Column-major view of the data, <c>[column][row]</c>.
+        /// </summary>
+        /// <remarks>
+        /// The DataPack is already stored this way, so this is the same arrays, not a
+        /// copy. It used to be transposed from row-major doubles on load, which cost a
+        /// full second copy of the dataset.
+        /// </remarks>
+        public float[][] TransposedData => DataPack.ColumnValues;
         public int PointCount { private set; get; }
         public Vector3 MinPoint { private set; get; }
         public Vector3 MaxPoint { private set; get; }
@@ -58,18 +67,12 @@ namespace Astrovisio
             DataPack = dataPack ?? throw new ArgumentNullException(nameof(dataPack));
             Project = project;
             File = file;
-            if (File != null)
-            {
-                File.ProcessedPoints = DataPack.Rows.Length;
-            }
 
 
             InitAxis();
             InitMinMax();
             InitCenter();
             InitAxisThreshold();
-
-            TransposedData = Transpose(DataPack.Rows);
         }
 #nullable disable
 
@@ -78,30 +81,20 @@ namespace Astrovisio
             if (Project != null)
                 foreach (Variable variable in File.Variables)
                 {
-                    // Debug.Log(param.Key + " " + param.Value);
                     if (variable.Selected)
                     {
                         if (variable.XAxis)
                         {
-                            // Debug.LogError("@@@ X");
-                            // Debug.LogError(variable.ThrMinSel);
-                            // Debug.LogError(variable.ThrMaxSel);
                             XMinThreshold = (float)(variable.ThrMinSel ?? variable.ThrMin);
                             XMaxThreshold = (float)(variable.ThrMaxSel ?? variable.ThrMax);
                         }
                         else if (variable.YAxis)
                         {
-                            // Debug.LogError("@@@ Y");
-                            // Debug.LogError(variable.ThrMinSel);
-                            // Debug.LogError(variable.ThrMaxSel);
                             YMinThreshold = (float)(variable.ThrMinSel ?? variable.ThrMin);
                             YMaxThreshold = (float)(variable.ThrMaxSel ?? variable.ThrMax);
                         }
                         else if (variable.ZAxis)
                         {
-                            // Debug.LogError("@@@ Z");
-                            // Debug.LogError(variable.ThrMinSel);
-                            // Debug.LogError(variable.ThrMaxSel);
                             ZMinThreshold = (float)(variable.ThrMinSel ?? variable.ThrMin);
                             ZMaxThreshold = (float)(variable.ThrMaxSel ?? variable.ThrMax);
                         }
@@ -127,23 +120,24 @@ namespace Astrovisio
             {
                 if (variable.XAxis)
                 {
-                    // Debug.Log("x: " + variable.Name);
                     XAxisName = variable.Name;
                 }
                 else if (variable.YAxis)
                 {
-                    // Debug.Log("y: " + variable.Name);
                     YAxisName = variable.Name;
                 }
                 else if (variable.ZAxis)
                 {
-                    // Debug.Log("z: " + variable.Name);
                     ZAxisName = variable.Name;
                 }
             }
-            // Debug.Log("XAxisName: " + XAxisName);
-            // Debug.Log("YAxisName: " + YAxisName);
-            // Debug.Log("ZAxisName: " + ZAxisName);
+
+            // Started at -1 so an axis that cannot be resolved stays invalid. Leaving
+            // them at 0 silently pointed all three axes at the first column, which
+            // renders a diagonal line and reports no error at all.
+            XAxisIndex = -1;
+            YAxisIndex = -1;
+            ZAxisIndex = -1;
 
             for (int i = 0; i < DataPack.Columns.Length; i++)
             {
@@ -160,155 +154,55 @@ namespace Astrovisio
                     ZAxisIndex = i;
                 }
             }
-            // Debug.Log("XAxisIndex: " + XAxisIndex);
-            // Debug.Log("YAxisIndex: " + YAxisIndex);
-            // Debug.Log("ZAxisIndex: " + ZAxisIndex);
-        }
 
+            List<string> unresolved = new List<string>();
+            if (XAxisIndex < 0) unresolved.Add($"X ('{XAxisName}')");
+            if (YAxisIndex < 0) unresolved.Add($"Y ('{YAxisName}')");
+            if (ZAxisIndex < 0) unresolved.Add($"Z ('{ZAxisName}')");
+
+            if (unresolved.Count > 0)
+            {
+                // The server only exports variables flagged as selected, so an axis on
+                // an unselected variable never reaches the dataset.
+                throw new InvalidOperationException(
+                    $"Axes not present in the processed data: {string.Join(", ", unresolved)}. "
+                    + $"Available columns: {string.Join(", ", DataPack.Columns)}. "
+                    + "Make sure each axis variable is selected, then process the file again.");
+            }
+        }
 
         private void InitMinMax()
         {
-            if (DataPack.Rows == null || DataPack.Rows.Length == 0)
+            if (DataPack.ColumnValues == null || DataPack.RowCount == 0)
             {
                 throw new InvalidOperationException("No data rows available.");
             }
 
-            double[] firstRow = DataPack.Rows[0];
-            Vector3 first = new Vector3(
-                (float)firstRow[XAxisIndex],
-                (float)firstRow[YAxisIndex],
-                (float)firstRow[ZAxisIndex]
-            );
+            // One column at a time: sequential over each axis array rather than
+            // striding across rows.
+            float[] xs = DataPack.Column(XAxisIndex);
+            float[] ys = DataPack.Column(YAxisIndex);
+            float[] zs = DataPack.Column(ZAxisIndex);
 
-            MinPoint = first;
-            MaxPoint = first;
-            PointCount = 0;
+            Vector3 min = new Vector3(xs[0], ys[0], zs[0]);
+            Vector3 max = min;
 
-            foreach (double[] row in DataPack.Rows)
+            for (int i = 1; i < DataPack.RowCount; i++)
             {
-                Vector3 point = new Vector3(
-                    (float)row[XAxisIndex],
-                    (float)row[YAxisIndex],
-                    (float)row[ZAxisIndex]
-                );
-
-                MinPoint = Vector3.Min(MinPoint, point);
-                MaxPoint = Vector3.Max(MaxPoint, point);
-                PointCount++;
+                if (xs[i] < min.x) min.x = xs[i]; else if (xs[i] > max.x) max.x = xs[i];
+                if (ys[i] < min.y) min.y = ys[i]; else if (ys[i] > max.y) max.y = ys[i];
+                if (zs[i] < min.z) min.z = zs[i]; else if (zs[i] > max.z) max.z = zs[i];
             }
 
-            // Debug.Log(MinPoint);
-            // Debug.Log(MaxPoint);
-            // Debug.Log(PointCount);
-        }
+            MinPoint = min;
+            MaxPoint = max;
+            PointCount = DataPack.RowCount;
 
+        }
 
         private void InitCenter()
         {
             Center = (MinPoint + MaxPoint) / 2f;
-        }
-
-        // private Vector3 ToVector3(double[] row)
-        // {
-        //     if (row.Length < 3)
-        //     {
-        //         throw new ArgumentException("Each row must have at least 3 values (x, y, z).");
-        //     }
-
-        //     return new Vector3((float)row[0], (float)row[1], (float)row[2]);
-        // }
-
-        public Vector3[] GetProportionalScaledData(float cubeDim)
-        {
-            Vector3[] scaled = new Vector3[PointCount];
-            Vector3 center = Center;
-            Vector3 extents = MaxPoint - MinPoint;
-
-            float maxExtent = Mathf.Max(extents.x, extents.y, extents.z);
-            float scale = cubeDim / Mathf.Max(maxExtent, 1e-6f);
-
-            string xAxisName = "";
-            string yAxisName = "";
-            string zAxisName = "";
-            if (Project != null)
-                foreach (Variable variable in File.Variables)
-                {
-                    // Debug.Log($"Parametro: {paramName}");
-                    // Debug.Log($"Valore: {param.XAxis}");
-
-                    if (variable.XAxis)
-                    {
-                        xAxisName = variable.Name;
-                    }
-                    else if (variable.YAxis)
-                    {
-                        yAxisName = variable.Name;
-                    }
-                    else if (variable.ZAxis)
-                    {
-                        zAxisName = variable.Name;
-                    }
-                }
-            // Debug.Log("xAxisName: " + xAxisName);
-            // Debug.Log("yAxisName: " + yAxisName);
-            // Debug.Log("zAxisName: " + zAxisName);
-
-            int xAxis = 0;
-            int yAxis = 0;
-            int zAxis = 0;
-            for (int i = 0; i < DataPack.Columns.Length; i++)
-            {
-                if (DataPack.Columns[i] == xAxisName)
-                {
-                    xAxis = i;
-                }
-                else if (DataPack.Columns[i] == yAxisName)
-                {
-                    yAxis = i;
-                }
-                else if (DataPack.Columns[i] == zAxisName)
-                {
-                    zAxis = i;
-                }
-            }
-            // Debug.Log("xAxis: " + xAxis);
-            // Debug.Log("yAxis: " + yAxis);
-            // Debug.Log("zAxis: " + zAxis);
-
-
-            for (int i = 0; i < PointCount; i++)
-            {
-                float x = (float)DataPack.Rows[i][xAxis];
-                float y = (float)DataPack.Rows[i][yAxis];
-                float z = (float)DataPack.Rows[i][zAxis];
-
-                Vector3 p = new Vector3(x, y, z);
-                Vector3 centered = p - center;
-                scaled[i] = centered * scale;
-            }
-            return scaled;
-        }
-
-        private float[][] Transpose(double[][] matrix)
-        {
-            if (matrix == null || matrix.Length == 0)
-                return new float[0][];
-
-            int rowCount = matrix.Length;
-            int colCount = matrix[0].Length;
-
-            float[][] transposed = new float[colCount][];
-
-            for (int i = 0; i < colCount; i++)
-            {
-                transposed[i] = new float[rowCount];
-                for (int j = 0; j < rowCount; j++)
-                {
-                    transposed[i][j] = (float)matrix[j][i];
-                }
-            }
-
-            return transposed;
         }
 
     }

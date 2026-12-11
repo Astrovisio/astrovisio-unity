@@ -47,6 +47,7 @@ namespace Astrovisio
 
         public void SetProjectToEdit(Project project)
         {
+            Dispose(); // Opened twice without closing: subscribe only once.
             continueButton.clicked += OnContinueClicked;
             cancelButton.clicked += OnCancelClicked;
             projectToEdit = project;
@@ -56,23 +57,20 @@ namespace Astrovisio
 
         private void OnContinueClicked()
         {
-            // Debug.Log("OnContinueClicked");
-            projectToEdit.Name = nameTextLabel.value;
-            projectToEdit.Description = descriptionTextLabel.value;
-            _ = ProjectManager.UpdateProject(projectToEdit.Id, projectToEdit);
+            // The cached project changes only if the server accepts the new values.
+            _ = ProjectManager.UpdateProject(projectToEdit.Id, nameTextLabel.value, descriptionTextLabel.value, projectToEdit.Favourite);
             Root.RemoveFromClassList("active");
             Dispose();
         }
 
         private void OnCancelClicked()
         {
-            // Debug.Log("OnCancelClicked");
             projectToEdit = null;
             Root.RemoveFromClassList("active");
             Dispose();
         }
 
-        private void Dispose()
+        public void Dispose()
         {
             continueButton.clicked -= OnContinueClicked;
             cancelButton.clicked -= OnCancelClicked;

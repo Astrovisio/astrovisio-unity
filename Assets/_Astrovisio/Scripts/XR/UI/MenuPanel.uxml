@@ -1,0 +1,14 @@
+<engine:UXML xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" noNamespaceSchemaLocation="../../../../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
+    <Style src="project://database/Assets/_Astrovisio/Scripts/XR/UI/MenuPanel.uss?fileID=7433441132597879392&amp;guid=01560b6eecf97b645a37f9a9020b1a64&amp;type=3#MenuPanel" />
+    <engine:VisualElement name="Root">
+        <engine:VisualElement name="TitleContainer" style="height: 20px; min-height: 20px; max-height: 20px;">
+            <engine:Label text="Menu" style="-unity-font-definition: url(&quot;project://database/Assets/UI%20Toolkit/Fonts/Space_Grotesk/static/SpaceGrotesk-Bold.ttf?fileID=12800000&amp;guid=abd0c980011414e4286a0593c97a0824&amp;type=3#SpaceGrotesk-Bold&quot;); color: rgb(255, 255, 255);" />
+            <engine:Button text="Exit VR" />
+        </engine:VisualElement>
+        <engine:VisualElement name="Line" style="height: 1px; min-height: 1px; max-height: 1px;" />
+        <engine:VisualElement name="GridContainer" style="flex-grow: 1;" />
+        <engine:VisualElement name="InfoContainer" style="flex-grow: 1; align-items: center; justify-content: flex-end;">
+            <engine:Label text="Data Inspector" style="color: rgb(255, 255, 255); -unity-font-definition: url(&quot;project://database/Assets/UI%20Toolkit/Fonts/Space_Mono/SpaceMono-Regular.ttf?fileID=12800000&amp;guid=81aec7828e7531a4fa767fed2a058d81&amp;type=3#SpaceMono-Regular&quot;); font-size: 12px;" />
+        </engine:VisualElement>
+    </engine:VisualElement>
+</engine:UXML>

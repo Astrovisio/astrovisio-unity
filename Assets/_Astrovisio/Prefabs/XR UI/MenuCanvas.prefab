@@ -75,6 +75,37 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!1 &543017639557310463
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3842473289521582845}
+  m_Layer: 5
+  m_Name: PanelDock
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3842473289521582845
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 543017639557310463}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 106, y: 0, z: 0}
+  m_LocalScale: {x: 200, y: 200, z: 200}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 8833079533697706830}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1999724190047612450
 GameObject:
   m_ObjectHideFlags: 0
@@ -383,6 +414,7 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4957296267960335464}
+  - {fileID: 3842473289521582845}
   m_Father: {fileID: 1931759082237997473}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -440,6 +472,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81757d53f64cbf642bf2113db2c291b7, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  panelDisplayMode: 0
+  controllerPanelDock: {fileID: 3842473289521582845}
   xrScreenshotUIController: {fileID: 0}
   infoTMP: {fileID: 2960746499606707742}
   exitVRButton: {fileID: 8471133805632909789}
@@ -451,7 +485,9 @@ MonoBehaviour:
   dataInspectorCanvas: {fileID: 6072261662164962649, guid: cc6b813fb3eda894e955fed59f17cdb8,
     type: 3}
   noiseButton: {fileID: 5344770462127368736}
-  NoiseCanvas: {fileID: 2463580868094123960, guid: d9e265407583b744f847ef03323e6178,
+  NoiseCanvas: {fileID: 2463580868094123960, guid: b62b7157b3597ba42ad635ea10e6dd4c,
+    type: 3}
+  noiseMenuPanel: {fileID: 9013962181371053330, guid: d9d51745eb384d740b448ff060e6d935,
     type: 3}
   noiseIcon: {fileID: 3891452475447571649}
   activeNoiseIconColor: {r: 1, g: 0.40392157, b: 0.10980392, a: 1}
@@ -1156,6 +1192,7 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -1685,6 +1722,7 @@ MonoBehaviour:
   m_VerticalAlignment: 256
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0
@@ -2018,6 +2056,7 @@ MonoBehaviour:
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
+  m_characterHorizontalScale: 1
   m_wordSpacing: 0
   m_lineSpacing: 0
   m_lineSpacingMax: 0

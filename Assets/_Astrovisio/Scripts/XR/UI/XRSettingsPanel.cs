@@ -67,10 +67,6 @@ namespace Astrovisio
             currentProject = project;
             currentFile = file;
 
-            Debug.Log("OnFileRenderEnd");
-            Debug.Log(currentProject);
-            Debug.Log(currentFile);
-
             UpdateUI();
         }
 
@@ -125,7 +121,6 @@ namespace Astrovisio
                         setting.Name,
                         () =>
                         {
-                            Debug.Log($"[Axis] - {setting.Name}");
                             if (axisButton.GetButtonState())
                             {
                                 UnselectAllButtons();
@@ -156,7 +151,6 @@ namespace Astrovisio
                     setting.Name,
                     () =>
                     {
-                        Debug.Log($"[Param] - {setting.Name} - {paramButton.GetButtonState()}");
                         if (paramButton.GetButtonState())
                         {
                             UnselectAllButtons();
@@ -168,10 +162,6 @@ namespace Astrovisio
                             UnselectAllButtons();
                             SetSettingPanelVisibility(true);
                             paramButton.SetButtonState(true);
-                            Debug.Log("UpdateUI");
-                            Debug.Log(currentProject);
-                            Debug.Log(currentFile);
-                            Debug.Log(setting);
                             Setting extractedSetting = SettingsManager.Instance.GetSetting(currentProject.Id, currentFile.Id, setting.Name);
                             xrSettingPanel.InitParamSettingsPanel(project, file, extractedSetting);
                             xrSettingPanel?.SetOnApplyAction(OnApplySetting());
@@ -192,7 +182,6 @@ namespace Astrovisio
             {
                 try
                 {
-                    Debug.Log("[XRSettingsPanel] Apply clicked");
 
                     // SettingMode mode = xrSettingPanel.GetSettingMode();
 
@@ -224,7 +213,6 @@ namespace Astrovisio
             {
                 try
                 {
-                    Debug.Log("Cancel clicked");
 
                     if (currentProject == null || currentFile == null)
                     {

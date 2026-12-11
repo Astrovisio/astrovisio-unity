@@ -150,62 +150,52 @@ namespace Astrovisio
 
         private void OnLeftPrimaryButtonStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnLeftPrimaryButtonStarted");
             OnLeftPrimaryButtonPressed?.Invoke();
         }
 
         private void OnLeftSecondaryButtonStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnLeftSecondaryButtonStarted");
             OnLeftSecondaryButtonPressed?.Invoke();
         }
 
         private void OnLeftMenuButtonStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnLeftMenuButtonStarted");
             OnLeftMenuButtonPressed?.Invoke();
             // menuPanelUI.TogglePanel();
         }
 
         private void OnLeftTriggerStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnLeftTriggerStarted");
             OnLeftTriggerPressed?.Invoke();
         }
 
         private void OnLeftGripStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnLeftGripStarted");
             OnLeftGripPressed?.Invoke();
         }
 
         private void OnRightPrimaryButtonStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightPrimaryButtonStarted");
             OnRightPrimaryButtonPressed?.Invoke();
         }
 
         private void OnRightSecondaryButtonStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightSecondaryButtonStarted");
             OnRightSecondaryButtonPressed?.Invoke();
         }
 
         private void OnRightMenuButtonStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightMenuButtonStarted");
             OnRightMenuButtonPressed?.Invoke();
         }
 
         private void OnRightTriggerStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightTriggerStarted");
             OnRightTriggerPressed?.Invoke();
         }
 
         private void OnRightGripStarted(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightGripStarted");
             OnRightGripPressed?.Invoke();
         }
 
@@ -213,19 +203,16 @@ namespace Astrovisio
 
         private void OnLeftSecondaryButtonCancelled(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnLeftSecondaryButtonCancelled");
             OnLeftSecondaryButtonReleased?.Invoke();
         }
 
         private void OnRightSecondaryButtonCancelled(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightSecondaryButtonCancelled");
             OnRightSecondaryButtonReleased?.Invoke();
         }
 
         private void OnRightPrimaryButtonCancelled(InputAction.CallbackContext context)
         {
-            // Debug.Log("OnRightPrimaryButtonCancelled");
             OnRightPrimaryButtonReleased?.Invoke();
         }
 

@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Globalization;
 using System.Text;
 using CatalogData;
 using UnityEngine;
@@ -44,7 +45,8 @@ namespace Astrovisio
         private Button processButton;
         private Toggle isolateSelectionToggle;
         private ScrollView inspectorInfoScrollView;
-        private TextField dataInfoTextField;
+        // The data info as plain text, for the copy button.
+        private string dataInfoText = string.Empty;
         private Button copyButton;
 
         // === Local ===
@@ -64,6 +66,20 @@ namespace Astrovisio
             RenderManager.Instance.OnFileRenderEnd += OnFileRenderEnd;
 
             Init();
+
+            // Built while a dataset is on screen (the XR panel opens then): start from it.
+            TryHookToCurrentKDTree();
+            if (_subscribedKDTree != null)
+            {
+                SetBodyVisible(_subscribedKDTree.IsReady);
+            }
+        }
+
+        public void Dispose()
+        {
+            RenderManager.Instance.OnFileRenderStart -= OnFileRenderStart;
+            RenderManager.Instance.OnFileRenderEnd -= OnFileRenderEnd;
+            Unhook();
         }
 
         private void Init()
@@ -85,14 +101,21 @@ namespace Astrovisio
             processButton = Root.Q<Button>("ProcessButton");
             isolateSelectionToggle = Root.Q<VisualElement>("IsolateContainer")?.Q<Toggle>();
             inspectorInfoScrollView = Root.Q<ScrollView>("DataInspectorScollView");
-            dataInfoTextField = inspectorInfoScrollView.Q<TextField>("DataInfoTextField");
             copyButton = Root.Q<Button>("CopyButton");
 
-            processButton.clicked += () =>
+            processButton.clicked += async () =>
             {
                 processButton.SetEnabled(false);
                 processButton.text = "Processing...";
-                _subscribedKDTree?.PerformSelection();
+
+                // Null when no selection ran (one already running, trees not built yet, or
+                // the dataset went away meanwhile): OnSelectionPerformed, which restores the
+                // button, is not called.
+                if (_subscribedKDTree == null || await _subscribedKDTree.PerformSelection() == null)
+                {
+                    processButton.text = "Process";
+                    processButton.SetEnabled(true);
+                }
             };
 
             isolateSelectionToggle.RegisterValueChangedCallback(evt =>
@@ -101,8 +124,6 @@ namespace Astrovisio
                 DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
                 dataRenderer.GetAstrovidioDataSetRenderer().DataMapping.isolateSelection = value;
             });
-
-            dataInfoTextField.value = string.Empty;
 
             // Shape
             SetSelectionMode(SelectionMode.Sphere);
@@ -115,7 +136,6 @@ namespace Astrovisio
                 sizeInputFloatField.RegisterValueChangedCallback(evt =>
                 {
                     selectionSize = evt.newValue;
-                    // Debug.Log($"Size changed: {newValue}");
                     SetSelectionSize(selectionSize);
                 });
 
@@ -145,12 +165,7 @@ namespace Astrovisio
             {
                 copyButton.clicked += () =>
                 {
-                    if (dataInfoTextField != null)
-                    {
-                        string valueToCopy = $"Aggregation mode: {aggregationMode}\n\n" + dataInfoTextField.value;
-                        GUIUtility.systemCopyBuffer = valueToCopy;
-                        Debug.Log("Inspector data copied to clipboard.");
-                    }
+                    GUIUtility.systemCopyBuffer = $"Aggregation mode: {aggregationMode}\n\n" + dataInfoText;
                 };
             }
 
@@ -159,9 +174,14 @@ namespace Astrovisio
 
         private void OnInitializationPerformed()
         {
-            // Debug.Log("OnInitializationPerformed");
-            bodyContainer.style.display = DisplayStyle.Flex;
-            skeletonContainer.style.display = DisplayStyle.None;
+            SetBodyVisible(true);
+        }
+
+        /// <summary>The settings once the KD-tree is built, a placeholder until then.</summary>
+        private void SetBodyVisible(bool visible)
+        {
+            bodyContainer.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+            skeletonContainer.style.display = visible ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         public void InitInspectorSettings(SelectionMode selectionMode, float selectionSize, string selectionFunction)
@@ -181,7 +201,6 @@ namespace Astrovisio
         public void SetInspectorState(bool state)
         {
             selectionState = state;
-            RenderManager.Instance.SetDataInspector(selectionState, selectionState);
             sphereButton.parent.SetEnabled(selectionState);
             sizeInputFloatField.parent.SetEnabled(selectionState);
             mediaDropdownField.parent.SetEnabled(selectionState);
@@ -193,19 +212,13 @@ namespace Astrovisio
         private void OnFileRenderStart(Project project, File file)
         {
             Unhook();
-
-            bodyContainer.style.display = DisplayStyle.None;
-            skeletonContainer.style.display = DisplayStyle.Flex;
+            SetBodyVisible(false);
         }
 
         private void OnFileRenderEnd(Project project, File file)
         {
             Reset();
             TryHookToCurrentKDTree();
-
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            KDTreeComponent kDTreeComponent = dataRenderer.GetKDTreeComponent();
-            kDTreeComponent.OnInitializationPerformed += OnInitializationPerformed;
         }
 
         private void TryHookToCurrentKDTree()
@@ -231,23 +244,24 @@ namespace Astrovisio
 
             _subscribedKDTree = kd;
             _subscribedKDTree.OnSelectionPerformed += OnSelectionPerformed;
-            // Debug.Log("Hook to " + RenderManager.Instance.DataRenderer.GetDataContainer().Project.Name);
+            _subscribedKDTree.OnInitializationPerformed += OnInitializationPerformed;
         }
 
         private void Unhook()
         {
-            if (_subscribedKDTree == null)
+            // ReferenceEquals: the C# events must be released even when Unity already
+            // destroyed the old KD-tree.
+            if (ReferenceEquals(_subscribedKDTree, null))
             {
                 return;
             }
             _subscribedKDTree.OnSelectionPerformed -= OnSelectionPerformed;
-            // Debug.Log("Unhook from " + RenderManager.Instance.DataRenderer.GetDataContainer().Project.Name);
+            _subscribedKDTree.OnInitializationPerformed -= OnInitializationPerformed;
             _subscribedKDTree = null;
         }
 
         private void OnSelectionPerformed(float[] obj)
         {
-            // Debug.Log("OnSelectionPerformed " + obj[0] + obj[1]);
 
             DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
 
@@ -257,19 +271,16 @@ namespace Astrovisio
             }
 
             string[] headers = dataRenderer.GetDataContainer().DataPack.Columns;
-            float[] info = obj;
-            string[] data = new string[info.Length];
-            for (int i = 0; i < info.Length; i++)
-            {
-                data[i] = headers[i] + ": " + info[i];
-            }
+            // Null when the selection contains no points. Six significant digits, in
+            // scientific notation when the value calls for it, with a point whatever the locale.
+            string[] values = obj == null ? null : Array.ConvertAll(obj, value => value.ToString("G6", CultureInfo.InvariantCulture));
 
             processButton.schedule
                 .Execute(() =>
                 {
                     if (selectionState)
                     {
-                        SetInspectorInfo(data);
+                        SetInspectorInfo(headers, values);
                     }
 
                     processButton.text = "Process";
@@ -367,26 +378,56 @@ namespace Astrovisio
             isolateSelectionToggle.value = state;
         }
 
-        private void SetInspectorInfo(string[] data)
+        /// <summary>
+        /// Shows one row a column, its name on the left and its value on the right, or a
+        /// note when <paramref name="values"/> is null (no points selected).
+        /// </summary>
+        private void SetInspectorInfo(string[] headers, string[] values)
         {
-            dataInfoTextField.value = string.Empty;
+            inspectorInfoScrollView.Clear();
 
-            StringBuilder stringBuilder = new StringBuilder();
-            for (int i = 0; i < data.Length; i++)
+            if (values == null)
             {
-                if (i > 0)
-                {
-                    stringBuilder.AppendLine();
-                }
-                stringBuilder.Append(data[i]);
+                dataInfoText = "No points selected";
+                Label empty = new Label(dataInfoText);
+                empty.AddToClassList("inspector-empty");
+                inspectorInfoScrollView.Add(empty);
+                return;
             }
 
-            dataInfoTextField.value = stringBuilder.ToString();
+            StringBuilder text = new StringBuilder();
+            for (int i = 0; i < values.Length; i++)
+            {
+                VisualElement row = new VisualElement();
+                row.AddToClassList("inspector-row");
+                row.EnableInClassList("inspector-row--separated", i > 0);
+
+                Label key = new Label(headers[i]);
+                key.AddToClassList("inspector-row__key");
+                row.Add(key);
+
+                Label value = new Label(values[i]);
+                value.AddToClassList("inspector-row__value");
+                row.Add(value);
+
+                inspectorInfoScrollView.Add(row);
+
+                if (i > 0)
+                {
+                    text.AppendLine();
+                }
+                text.Append(headers[i]).Append(": ").Append(values[i]);
+            }
+            dataInfoText = text.ToString();
         }
 
         public void Reset()
         {
             selectionState = false;
+            // The fields show the defaults too, and a later shape change keeps the default size.
+            selectionSize = defaultSelectionSize;
+            sizeInputFloatField?.SetValueWithoutNotify(defaultSelectionSize);
+            mediaDropdownField?.SetValueWithoutNotify(AggregationMode.Average.ToString());
             SetSelectionMode(SelectionMode.Sphere);
             SetSelectionSize(defaultSelectionSize);
             SetAggregationMode(AggregationMode.Average);

@@ -18,6 +18,7 @@
  */
 
 using System;
+using System.Globalization;
 using System.IO;
 using CatalogData;
 using UnityEngine;
@@ -85,28 +86,39 @@ namespace Astrovisio
 
             // Header
             string[] headers = lines[0].Split(',');
-            var pack = new DataPack
+            int rowCount = lines.Length - 1;
+
+            float[][] columnValues = new float[headers.Length][];
+            for (int j = 0; j < headers.Length; j++)
             {
-                Columns = headers,
-                Rows = new double[lines.Length - 1][]
-            };
+                columnValues[j] = new float[rowCount];
+            }
 
             // Dati
             for (int i = 1; i < lines.Length; i++)
             {
                 string[] values = lines[i].Split(',');
-                double[] row = new double[headers.Length];
 
                 for (int j = 0; j < headers.Length; j++)
                 {
-                    row[j] = (j < values.Length && double.TryParse(values[j], out double result)) ? result : double.NaN;
+                    float value = float.NaN;
+                    if (j < values.Length
+                        && float.TryParse(values[j], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsed))
+                    {
+                        value = parsed;
+                    }
+                    columnValues[j][i - 1] = value;
                 }
-
-
-                pack.Rows[i - 1] = row;
             }
 
-            Debug.Log($"[DataRenderer] Caricati {pack.Rows.Length} punti da {fileName}");
+            var pack = new DataPack
+            {
+                Columns = headers,
+                ColumnValues = columnValues,
+                RowCount = rowCount
+            };
+
+            Debug.Log($"[DataRenderer] Loaded {pack.RowCount} points from {fileName}");
             return pack;
         }
 
@@ -117,6 +129,23 @@ namespace Astrovisio
             astrovidioDataSetRenderer.gameObject.SetActive(true);
 
             axesCanvasHandler.SetAxesLabel(dataContainer.XAxisName, dataContainer.YAxisName, dataContainer.ZAxisName);
+        }
+
+        /// <summary>
+        /// Drops the rendered dataset and everything derived from it.
+        /// </summary>
+        /// <remarks>
+        /// Destroy on this GameObject only runs at the end of the frame, so the caller
+        /// releases explicitly to avoid holding two datasets while the next one loads.
+        /// </remarks>
+        public void ReleaseData()
+        {
+            dataContainer = null;
+
+            if (astrovidioDataSetRenderer != null)
+            {
+                astrovidioDataSetRenderer.ReleaseData();
+            }
         }
 
         public void SetAxisAstrovisio(Axis axis, string paramName, float thresholdMin, float thresholdMax, ScalingType scalingType)

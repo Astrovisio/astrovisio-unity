@@ -1,0 +1,12 @@
+<engine:UXML xmlns:engine="UnityEngine.UIElements" editor-extension-mode="False">
+    <!-- The desktop project sidebar, of which XRSettingsPanelUITK keeps the render settings.
+         The setting detail opens to the right of the frame, as on the desktop. -->
+    <engine:Template name="ProjectSidebar" src="../../../UI Toolkit/Components/ProjectSidebar.uxml" />
+    <Style src="XRPanel.uss" />
+    <engine:VisualElement name="XRRoot" class="xr-panel">
+        <engine:VisualElement name="SidebarFrame" class="xr-settings__sidebar">
+            <engine:Instance template="ProjectSidebar" name="ProjectSidebar" class="xr-panel__content" />
+            <engine:Button name="CloseButton" class="xr-panel__close" />
+        </engine:VisualElement>
+    </engine:VisualElement>
+</engine:UXML>

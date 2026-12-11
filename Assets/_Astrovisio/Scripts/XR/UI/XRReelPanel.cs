@@ -64,26 +64,11 @@ namespace Astrovisio
         [ContextMenu("Update")]
         public void UpdateUI()
         {
-            if (projectManager == null || ReelManager.Instance == null)
-            {
-                if (labelTMP != null)
-                {
-                    labelTMP.text = "—";
-                }
-                return;
-            }
+            Project project = GetCurrentProjectId();
+            File file = project != null && projectManager.TryGetSession(project.Id, out ProjectSession session)
+                ? session.CurrentFile
+                : null;
 
-            Project project = projectManager.GetCurrentProject();
-            if (project == null)
-            {
-                if (labelTMP != null)
-                {
-                    labelTMP.text = "—";
-                }
-                return;
-            }
-
-            File file = ReelManager.Instance.GetReelCurrentFile(project.Id);
             if (labelTMP != null)
             {
                 labelTMP.text = file?.Name ?? "—";
@@ -92,21 +77,14 @@ namespace Astrovisio
 
         private Project GetCurrentProjectId()
         {
-            if (projectManager == null || ReelManager.Instance == null)
-            {
-                return null;
-            }
-
-            Project project = projectManager.GetCurrentProject();
-            if (project == null)
-            {
-                return null;
-            }
-
-            return project;
+            return projectManager != null ? projectManager.GetCurrentProject() : null;
         }
 
-        private void OnPrevClick()
+        private void OnPrevClick() => StepReel(forward: false);
+
+        private void OnNextClick() => StepReel(forward: true);
+
+        private void StepReel(bool forward)
         {
             Project project = GetCurrentProjectId();
             if (project == null)
@@ -114,55 +92,44 @@ namespace Astrovisio
                 return;
             }
 
-            CaptureDataTransform();
+            // Keep where the user placed the dataset. Copy the values: the step replaces the
+            // renderer and destroys the old one.
+            Transform previous = GetDataTransform();
+            bool hasPose = previous != null;
+            Vector3 position = hasPose ? previous.position : default;
+            Quaternion rotation = hasPose ? previous.rotation : default;
+            Vector3 scale = hasPose ? previous.localScale : default;
 
-            RenderManager.Instance.RenderReelPrev(project.Id);
+            if (forward)
+            {
+                RenderManager.Instance.RenderReelNext(project.Id);
+            }
+            else
+            {
+                RenderManager.Instance.RenderReelPrev(project.Id);
+            }
+
             int? currentFileId = RenderManager.Instance.GetReelCurrentFileId(project.Id);
             if (currentFileId.HasValue == false)
             {
                 return;
             }
 
-            RestoreDataTransform();
+            Transform current = GetDataTransform();
+            if (hasPose && current != null)
+            {
+                current.SetPositionAndRotation(position, rotation);
+                current.localScale = scale;
+            }
 
             SettingsManager.Instance.SetSettings(project.Id, currentFileId.Value);
             UpdateUI();
         }
 
-        private void OnNextClick()
+        private static Transform GetDataTransform()
         {
-            Project project = GetCurrentProjectId();
-            if (project == null)
-            {
-                return;
-            }
-
-            CaptureDataTransform();
-
-            RenderManager.Instance.RenderReelNext(project.Id);
-            int? currentFileId = RenderManager.Instance.GetReelCurrentFileId(project.Id);
-            if (currentFileId.HasValue == false)
-            {
-                return;
-            }
-
-            RestoreDataTransform();
-
-            SettingsManager.Instance.SetSettings(project.Id, currentFileId.Value);
-            UpdateUI();
-        }
-
-        private Transform dataTransform;
-
-        private void CaptureDataTransform()
-        {
-            dataTransform = RenderManager.Instance.DataRenderer.GetAstrovidioDataSetRenderer().transform;
-        }
-
-        private void RestoreDataTransform()
-        {
-            RenderManager.Instance.DataRenderer.GetAstrovidioDataSetRenderer().transform.SetPositionAndRotation(dataTransform.position, dataTransform.rotation);
-            RenderManager.Instance.DataRenderer.GetAstrovidioDataSetRenderer().transform.localScale = dataTransform.localScale;
+            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
+            return dataRenderer != null ? dataRenderer.GetAstrovidioDataSetRenderer().transform : null;
         }
 
     }

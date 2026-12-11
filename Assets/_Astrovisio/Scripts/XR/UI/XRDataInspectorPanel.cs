@@ -20,6 +20,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text;
 using System.Threading.Tasks;
 using CatalogData;
 using TMPro;
@@ -57,12 +58,17 @@ namespace Astrovisio
         [SerializeField] private Button closeButton;
 
         // Local
+        private const float DefaultSelectionSize = 0.05f;
         private SelectionMode selectionMode = SelectionMode.Sphere;
-        private float defaultSelectionSize = 0.05f;
-        private float selectionSize;
+        private float selectionSize = DefaultSelectionSize;
         private AggregationMode aggregationMode = AggregationMode.Average;
-        private bool selectionState = true;
+
+        /// <summary>
+        /// The KD-tree of the dataset on screen. A reel change replaces the renderer, and with
+        /// it the KD-tree: the panel moves to the new one and applies its settings again.
+        /// </summary>
         private KDTreeComponent kDTreeComponent;
+        private bool processing;
 
 
         private void Start()
@@ -76,16 +82,13 @@ namespace Astrovisio
             // Size
             sizeSlider.minValue = 0.01f;
             sizeSlider.maxValue = 1f;
-            sizeSlider.onValueChanged.AddListener(value =>
-            {
-                selectionSize = value;
-                SetSelectionSize(value);
-            });
-            SetSelectionSize(defaultSelectionSize);
+            sizeSlider.SetValueWithoutNotify(selectionSize);
+            sizeSlider.onValueChanged.AddListener(SetSelectionSize);
 
             // Aggregation
             aggregationDropdown.ClearOptions();
             aggregationDropdown.AddOptions(new List<string>(Enum.GetNames(typeof(AggregationMode))));
+            aggregationDropdown.SetValueWithoutNotify((int)aggregationMode);
             aggregationDropdown.onValueChanged.AddListener(a => SetAggregationMode((AggregationMode)a));
 
             // Process button
@@ -97,28 +100,25 @@ namespace Astrovisio
             // Data
             dataTMP.text = "";
 
+            RenderManager.Instance.OnFileRenderStart += OnFileRenderStart;
+            RenderManager.Instance.OnFileRenderEnd += OnFileRenderEnd;
 
-
-            // ----
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            kDTreeComponent = dataRenderer?.GetKDTreeComponent();
-
-            if (kDTreeComponent == null)
-            {
-                return;
-            }
-            kDTreeComponent.showSelectionGizmo = true;
-
-            kDTreeComponent.OnSelectionPerformed += OnSelectionPerformed;
+            UpdateShapeUI();
+            UpdateSizeUI();
+            Hook(RenderManager.Instance.DataRenderer?.GetKDTreeComponent());
+            UpdateProcessButton();
         }
 
         private void OnDestroy()
         {
-            if (kDTreeComponent == null)
+            if (RenderManager.Instance != null)
             {
-                return;
+                RenderManager.Instance.OnFileRenderStart -= OnFileRenderStart;
+                RenderManager.Instance.OnFileRenderEnd -= OnFileRenderEnd;
             }
-            // kDTreeComponent.showSelectionGizmo = false;
+
+            // Closed or replaced: the gizmo belongs to the open panel.
+            Unhook(hideGizmo: true);
 
             closeButton.onClick.RemoveListener(HandleCloseButton);
             processButton.onClick.RemoveListener(OnProcessClicked);
@@ -127,142 +127,214 @@ namespace Astrovisio
 
         public void ShowSelectionGizmo(bool value)
         {
-            kDTreeComponent.showSelectionGizmo = value;
+            if (kDTreeComponent != null)
+            {
+                kDTreeComponent.showSelectionGizmo = value;
+            }
         }
 
         private void HandleCloseButton()
         {
-            kDTreeComponent.showSelectionGizmo = false;
+            ShowSelectionGizmo(false);
             Destroy(transform.parent.parent.gameObject, 0.1f);
         }
 
-        private void SetSelectionMode(SelectionMode selectionMode)
-        {
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            KDTreeComponent kDTreeComponent = dataRenderer?.GetKDTreeComponent();
+        // === Reel change ===
 
+        private void OnFileRenderStart(Project project, File file)
+        {
+            // The old renderer is being destroyed: its results no longer apply.
+            Unhook(hideGizmo: false);
+            dataTMP.text = "";
+            UpdateProcessButton();
+        }
+
+        private void OnFileRenderEnd(Project project, File file)
+        {
+            Hook(RenderManager.Instance.DataRenderer?.GetKDTreeComponent());
+        }
+
+        private void Hook(KDTreeComponent kd)
+        {
+            if (kd == null || ReferenceEquals(kDTreeComponent, kd))
+            {
+                return;
+            }
+
+            Unhook(hideGizmo: false);
+
+            kDTreeComponent = kd;
+            kDTreeComponent.OnSelectionPerformed += OnSelectionPerformed;
+            kDTreeComponent.OnInitializationPerformed += OnKDTreeReady;
+            ApplySettings();
+
+            // The trees are built in the background after the reel loads
+            if (!kDTreeComponent.IsReady)
+            {
+                dataTMP.text = "Preparing data...";
+            }
+            UpdateProcessButton();
+        }
+
+        private void OnKDTreeReady()
+        {
+            dataTMP.text = "";
+            UpdateProcessButton();
+        }
+
+        private void UpdateProcessButton()
+        {
+            processButton.interactable = !processing && kDTreeComponent != null && kDTreeComponent.IsReady;
+        }
+
+        private void Unhook(bool hideGizmo)
+        {
+            // ReferenceEquals: the C# event must be released even when Unity already
+            // destroyed the old KD-tree.
+            if (ReferenceEquals(kDTreeComponent, null))
+            {
+                return;
+            }
+
+            kDTreeComponent.OnSelectionPerformed -= OnSelectionPerformed;
+            kDTreeComponent.OnInitializationPerformed -= OnKDTreeReady;
+            if (hideGizmo && kDTreeComponent != null)
+            {
+                kDTreeComponent.showSelectionGizmo = false;
+            }
+            kDTreeComponent = null;
+        }
+
+        /// <summary>
+        /// Pushes what the panel shows onto the KD-tree and the dataset renderer, so the
+        /// selection always matches the UI. A new KD-tree starts from the prefab defaults.
+        /// </summary>
+        private void ApplySettings()
+        {
             if (kDTreeComponent == null)
             {
                 return;
             }
 
-            switch (selectionMode)
+            kDTreeComponent.selectionMode = selectionMode;
+            if (selectionMode == SelectionMode.Cube)
             {
-                case SelectionMode.Sphere:
-                    SetButtonStyle(sphereButton, sphereIcon, sphereText, true);
-                    SetButtonStyle(cubeButton, cubeIcon, cubeText, false);
-                    this.selectionMode = SelectionMode.Sphere;
-                    kDTreeComponent.selectionMode = SelectionMode.Sphere;
-                    sizeLabel.text = "Diameter";
-                    break;
-                case SelectionMode.Cube:
-                    SetButtonStyle(cubeButton, cubeIcon, cubeText, true);
-                    SetButtonStyle(sphereButton, sphereIcon, sphereText, false);
-                    this.selectionMode = SelectionMode.Cube;
-                    kDTreeComponent.selectionMode = SelectionMode.Cube;
-                    sizeLabel.text = "Side";
-                    break;
+                kDTreeComponent.selectionCubeHalfSize = selectionSize;
             }
+            else
+            {
+                kDTreeComponent.selectionRadius = selectionSize;
+            }
+            kDTreeComponent.aggregationMode = aggregationMode;
+            kDTreeComponent.showSelectionGizmo = true;
 
-            SetSelectionSize(selectionSize);
+            AstrovisioDataSetRenderer datasetRenderer = kDTreeComponent.GetComponent<AstrovisioDataSetRenderer>();
+            if (datasetRenderer != null && datasetRenderer.DataMapping != null)
+            {
+                datasetRenderer.DataMapping.isolateSelection = isolateToggle.isOn;
+            }
+        }
+
+        // === Settings ===
+
+        private void SetSelectionMode(SelectionMode selectionMode)
+        {
+            this.selectionMode = selectionMode;
+            UpdateShapeUI();
+            ApplySettings();
+        }
+
+        private void SetSelectionSize(float selectionSize)
+        {
+            this.selectionSize = selectionSize;
+            UpdateSizeUI();
+            ApplySettings();
+        }
+
+        private void SetAggregationMode(AggregationMode aggregationMode)
+        {
+            this.aggregationMode = aggregationMode;
+            ApplySettings();
+        }
+
+        private void SetIsolateToggle(bool value)
+        {
+            ApplySettings();
+        }
+
+        private void UpdateShapeUI()
+        {
+            bool sphere = selectionMode != SelectionMode.Cube;
+            SetButtonStyle(sphereButton, sphereIcon, sphereText, sphere);
+            SetButtonStyle(cubeButton, cubeIcon, cubeText, !sphere);
+            sizeLabel.text = sphere ? "Diameter" : "Side";
+        }
+
+        private void UpdateSizeUI()
+        {
+            sizeTMP.text = selectionSize.ToString("F2", CultureInfo.InvariantCulture);
         }
 
         private void SetButtonStyle(Button button, Image icon, TextMeshProUGUI label, bool active)
         {
             button.gameObject.GetComponent<Image>().color = active ? activeButtonColor : inactiveButtonColor;
-            // button.GetComponentInChildren<Image>().color = active ? activeIconColor : inactiveIconColor;
-            // button.GetComponentInChildren<TextMeshProUGUI>().color = active ? activeIconColor : inactiveIconColor;
-
             icon.color = active ? activeIconColor : inactiveIconColor;
             label.color = active ? activeIconColor : inactiveIconColor;
         }
 
-        private void SetSelectionSize(float selectionSize)
-        {
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            KDTreeComponent kDTreeComponent = dataRenderer?.GetKDTreeComponent();
-
-            if (kDTreeComponent == null)
-            {
-                return;
-            }
-
-            switch (selectionMode)
-            {
-                case SelectionMode.Sphere:
-                    kDTreeComponent.selectionRadius = selectionSize;
-                    break;
-                case SelectionMode.Cube:
-                    kDTreeComponent.selectionCubeHalfSize = selectionSize;
-                    break;
-            }
-
-            sizeTMP.text = selectionSize.ToString("F2", CultureInfo.InvariantCulture);
-        }
-
-        private void SetAggregationMode(AggregationMode aggregationMode)
-        {
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            KDTreeComponent kDTreeComponent = dataRenderer?.GetKDTreeComponent();
-
-            if (kDTreeComponent == null)
-            {
-                return;
-            }
-
-            this.aggregationMode = aggregationMode;
-            kDTreeComponent.aggregationMode = aggregationMode;
-        }
+        // === Selection ===
 
         private async void OnProcessClicked()
         {
-            KDTreeComponent kDTreeComponent = FindAnyObjectByType<KDTreeComponent>();
-            if (kDTreeComponent is not null)
+            if (kDTreeComponent == null)
             {
-                SelectionResult selectionResult = await kDTreeComponent.PerformSelection();
-                SetInspectorInfo(selectionResult.AggregatedValues);
+                return;
+            }
+
+            processing = true;
+            UpdateProcessButton();
+
+            try
+            {
+                // The result reaches the panel through OnSelectionPerformed.
+                await kDTreeComponent.PerformSelection();
+            }
+            finally
+            {
+                processing = false;
+                // The panel can be closed while the selection runs
+                if (this != null)
+                {
+                    UpdateProcessButton();
+                }
             }
         }
 
-        private void SetInspectorInfo(float[] obj)
+        private void OnSelectionPerformed(float[] values)
         {
-            // Debug.Log("SetInspectorInfo " + obj[0] + obj[1]);
-
             DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
 
-            if (dataRenderer == null)
+            // The container is null once the rendered project is closed and its data released
+            if (dataRenderer == null || dataRenderer.GetDataContainer() == null)
             {
+                return;
+            }
+
+            // Null when the selection contains no points
+            if (values == null)
+            {
+                dataTMP.text = "No points selected";
                 return;
             }
 
             string[] headers = dataRenderer.GetDataContainer().DataPack.Columns;
-            float[] info = obj;
-            string[] data = new string[info.Length];
-            for (int i = 0; i < info.Length; i++)
+            StringBuilder builder = new StringBuilder();
+            for (int i = 0; i < values.Length; i++)
             {
-                data[i] = headers[i] + ": " + info[i];
+                string name = i < headers.Length ? headers[i] : $"#{i}";
+                builder.Append(name).Append(": ").Append(values[i]).Append('\n');
             }
-
-            if (selectionState)
-            {
-                string result = "";
-                foreach (string s in data)
-                {
-                    result += s + "\n";
-                }
-                dataTMP.text = result;
-            }
-        }
-
-        private void SetIsolateToggle(bool value)
-        {
-            DataRenderer dataRenderer = RenderManager.Instance.DataRenderer;
-            dataRenderer.GetAstrovidioDataSetRenderer().DataMapping.isolateSelection = value;
-        }
-
-        private void OnSelectionPerformed(float[] obj)
-        {
-            SetInspectorInfo(obj);
+            dataTMP.text = builder.ToString();
         }
 
     }

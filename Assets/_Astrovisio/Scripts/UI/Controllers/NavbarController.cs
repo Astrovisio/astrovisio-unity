@@ -143,7 +143,6 @@ namespace Astrovisio
 
         private void RemoveProjectTab(int projectId)
         {
-            // Debug.Log("RemoveProjectTab " + projectId);
 
             if (!projectTabDictionary.TryGetValue(projectId, out var tabInfo))
             {
@@ -228,7 +227,6 @@ namespace Astrovisio
             ProjectManager.ProjectUpdated -= OnProjectUpdated;
             ProjectManager.ProjectDeleted -= OnProjectDeleted;
         }
-
 
     }
 }

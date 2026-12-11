@@ -4,89 +4,84 @@
  *
  * This file is part of the Astrovisio project.
  *
- * Astrovisio is free software: you can redistribute it and/or modify it under the terms 
- * of the GNU Lesser General Public License (LGPL) as published by the Free Software 
+ * Astrovisio is free software: you can redistribute it and/or modify it under the terms
+ * of the GNU Lesser General Public License (LGPL) as published by the Free Software
  * Foundation, either version 3 of the License, or (at your option) any later version.
  *
- * Astrovisio is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; 
- * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR 
+ * Astrovisio is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY;
+ * without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR
  * PURPOSE. See the GNU Lesser General Public License for more details.
  *
- * You should have received a copy of the GNU Lesser General Public License along with 
+ * You should have received a copy of the GNU Lesser General Public License along with
  * Astrovisio in the LICENSE file. If not, see <https://www.gnu.org/licenses/>.
  *
  */
 
 using System;
-using System.Collections;
 using System.Threading.Tasks;
-using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.UI;
+using UnityEngine.UIElements;
 
 namespace Astrovisio.XR
 {
+    /// <summary>
+    /// The menu on the left controller, in UI Toolkit: opens the panels, takes screenshots,
+    /// toggles the axis gizmo and leaves VR. Sits next to the menu's UIDocument; showing
+    /// and hiding the menu turns this GameObject on and off.
+    /// </summary>
+    [RequireComponent(typeof(UIDocument))]
     public class XRMenuPanel : MonoBehaviour
     {
-        [SerializeField] private XRScreenshotUIController xrScreenshotUIController;
-        [SerializeField] private TextMeshProUGUI infoTMP;
-        [SerializeField] private Button exitVRButton;
-        [SerializeField] private GameObject visual;
+        /// <summary>Where the panels open.</summary>
+        public enum PanelDisplayMode
+        {
+            /// <summary>In the scene in front of the user, with a handle to move them.</summary>
+            World,
+            /// <summary>Docked beside this menu, following the controller; closed with the menu.</summary>
+            ControllerMenu
+        }
 
-        [Header("Settings")]
-        [SerializeField] private Button settingsButton;
-        [SerializeField] private GameObject settingsCanvas;
-
-        [Header("Inspector")]
-        [SerializeField] private Button dataInspectorButton;
-        [SerializeField] private GameObject dataInspectorCanvas;
-
-        [Header("Noise")]
-        [SerializeField] private Button noiseButton;
-        [SerializeField] private GameObject NoiseCanvas;
-        [SerializeField] private Image noiseIcon;
-        [SerializeField] private Color activeNoiseIconColor;
-        private bool noiseActive;
-
-        [Header("Reels")]
-        [SerializeField] private Button reelsButton;
-        [SerializeField] private GameObject reelsCanvas;
-
-        [Header("Recorder")]
-        [SerializeField] private Button screenRecorderButton;
-        [SerializeField] private Image screenRecorderIcon;
+        [Header("Panels")]
+        [SerializeField] private PanelDisplayMode panelDisplayMode = PanelDisplayMode.World;
+        [Tooltip("Where a panel docks in ControllerMenu mode: its top-left corner. Move it to place the panels.")]
+        [SerializeField] private Transform controllerPanelDock;
+        [Tooltip("The grabbable shell, with its handle, that holds a panel in World mode. The panel goes on its PanelAnchor child.")]
+        [SerializeField] private GameObject panelShell;
+        [SerializeField] private XRSettingsPanelUITK settingsPanel;
+        [SerializeField] private XRInspectorPanelUITK inspectorPanel;
+        [SerializeField] private XRNoisePanelUITK noisePanel;
+        [SerializeField] private XRReelPanelUITK reelPanel;
 
         [Header("Screenshot")]
-        [SerializeField] private Button screenshotButton;
+        [SerializeField] private XRScreenshotUIController xrScreenshotUIController;
 
-        [Header("Axis")]
-        [SerializeField] private Button axisButton;
-        [SerializeField] private Image axisIcon;
-        [SerializeField] private Color activeAxisIconColor;
-        private bool axisVisibility;
+        private Label infoLabel;
+        private VisualElement noiseIcon;
+        private VisualElement axisIcon;
+        private VisualElement recorderIcon;
 
-        private void Start()
+        // UIDocument builds its tree in its own OnEnable, which runs first; the tree is
+        // rebuilt on every enable, and the old one goes with the callbacks on it.
+        private void OnEnable()
         {
-            exitVRButton.onClick.AddListener(HandleExitVRButtonClick);
+            VisualElement root = GetComponent<UIDocument>().rootVisualElement;
 
-            settingsButton.onClick.AddListener(HandleSettingsButtonClick);
-            dataInspectorButton.onClick.AddListener(HandleDataInspectorButtonClick);
-            noiseButton.onClick.AddListener(HandleNoiseButtonClick);
-            screenRecorderButton.onClick.AddListener(HandleScreenRecorderButtonClick);
-            reelsButton.onClick.AddListener(HandleReelsButtonClick);
-            screenshotButton.onClick.AddListener(HandleScreenshotButtonClick);
-            axisButton.onClick.AddListener(HandleAxisButtonClick);
+            infoLabel = root.Q<Label>("InfoLabel");
+            infoLabel.text = "";
+            noiseIcon = root.Q<Button>("NoiseButton").Q<VisualElement>("Icon");
+            axisIcon = root.Q<Button>("AxisButton").Q<VisualElement>("Icon");
+            recorderIcon = root.Q<Button>("RecorderButton").Q<VisualElement>("Icon");
 
-            AddHover(settingsButton, () => OnHoverEnter("Settings"), () => OnHoverExit());
-            AddHover(dataInspectorButton, () => OnHoverEnter("Inspector"), () => OnHoverExit());
-            AddHover(noiseButton, () => OnHoverEnter("Noise"), () => OnHoverExit());
-            AddHover(screenRecorderButton, () => OnHoverEnter("Screen recorder"), () => OnHoverExit());
-            AddHover(reelsButton, () => OnHoverEnter("Reels"), () => OnHoverExit());
-            AddHover(screenshotButton, () => OnHoverEnter("Screenshot"), () => OnHoverExit());
-            AddHover(axisButton, () => OnHoverEnter("Axis gizmo"), () => OnHoverExit());
+            root.Q<Button>("ExitVRButton").clicked += HandleExitVRButtonClick;
+            AddButton(root, "SettingsButton", "Settings", () => ShowPanel(settingsPanel));
+            AddButton(root, "NoiseButton", "Noise", () => ShowPanel(noisePanel));
+            AddButton(root, "ScreenshotButton", "Screenshot", () => _ = TakeScreenshot());
+            AddButton(root, "RecorderButton", "Screen recorder", HandleRecorderButtonClick);
+            AddButton(root, "ReelsButton", "Reels", () => ShowPanel(reelPanel));
+            AddButton(root, "AxisButton", "Axis gizmo", HandleAxisButtonClick);
+            AddButton(root, "InspectorButton", "Inspector", () => ShowPanel(inspectorPanel));
 
-            RenderManager.Instance.OnFileRenderEnd += OnFileRenderEnd;
+            UpdateUI();
         }
 
         private void Update()
@@ -94,87 +89,34 @@ namespace Astrovisio.XR
             UpdateUI();
         }
 
-        private void OnFileRenderEnd(Project project, File file)
+        /// <summary>Wires a menu button: its action, and its name under the buttons while hovered.</summary>
+        private void AddButton(VisualElement root, string name, string info, Action action)
         {
-            UpdateUI();
-        }
-
-        private void OnDestroy()
-        {
-            exitVRButton.onClick.RemoveListener(HandleExitVRButtonClick);
-
-            settingsButton.onClick.RemoveListener(HandleSettingsButtonClick);
-            dataInspectorButton.onClick.RemoveListener(HandleDataInspectorButtonClick);
-            noiseButton.onClick.RemoveListener(HandleNoiseButtonClick);
-            screenRecorderButton.onClick.RemoveListener(HandleScreenRecorderButtonClick);
-            reelsButton.onClick.RemoveListener(HandleReelsButtonClick);
-            screenshotButton.onClick.RemoveListener(HandleScreenshotButtonClick);
-            axisButton.onClick.RemoveListener(HandleAxisButtonClick);
-
-            RenderManager.Instance.OnFileRenderEnd -= OnFileRenderEnd;
+            Button button = root.Q<Button>(name);
+            button.clicked += action;
+            button.RegisterCallback<PointerEnterEvent>(_ => infoLabel.text = info);
+            button.RegisterCallback<PointerLeaveEvent>(_ => infoLabel.text = "");
         }
 
         private void UpdateUI()
         {
-            noiseActive = RenderManager.Instance.GetNoise() > 0 && RenderManager.Instance.GetNoiseState();
-            noiseIcon.color = noiseActive ? activeNoiseIconColor : Color.white;
+            RenderManager renderManager = RenderManager.Instance;
+            bool noiseActive = renderManager != null && renderManager.DataRenderer != null
+                && renderManager.GetNoise() > 0 && renderManager.GetNoiseState();
+            noiseIcon.EnableInClassList("active", noiseActive);
 
-            axisVisibility = SceneManager.Instance.GetAxisGizmoVisibility();
-            axisIcon.color = axisVisibility ? activeAxisIconColor : Color.white;
+            bool axisVisibility = SceneManager.Instance != null && SceneManager.Instance.GetAxisGizmoVisibility();
+            axisIcon.EnableInClassList("active", axisVisibility);
+
+            // Also on while recording from the desktop panel, which can stop it too.
+            bool recording = RecorderManager.Instance != null && RecorderManager.Instance.IsRecording;
+            recorderIcon.EnableInClassList("active", recording);
         }
 
         // === Handlers ===
         private void HandleExitVRButtonClick()
         {
             XRManager.Instance.ExitVR();
-        }
-
-        private void HandleSettingsButtonClick()
-        {
-            // Debug.Log("HandleSettingsButtonClick");
-            OpenOrReplacePanel<XRSettingsPanel>(settingsCanvas);
-        }
-
-        private void HandleDataInspectorButtonClick()
-        {
-            // Debug.Log("HandleDataInspectorButtonClick");
-            OpenOrReplacePanel<XRDataInspectorPanel>(dataInspectorCanvas);
-        }
-
-        private void HandleNoiseButtonClick()
-        {
-            // Debug.Log("HandleNoiseButtonClick");
-            OpenOrReplacePanel<XRNoisePanel>(NoiseCanvas);
-        }
-
-        private void HandleReelsButtonClick()
-        {
-            // Debug.Log("HandleReelsButtonClick");
-            OpenOrReplacePanel<XRReelPanel>(reelsCanvas);
-        }
-
-
-
-        private void HandleScreenRecorderButtonClick()
-        {
-            // Debug.Log("HandleScreenRecorderButtonClick");
-
-            if (RecorderManager.Instance.IsRecording == false)
-            {
-                screenRecorderIcon.color = activeNoiseIconColor;
-                RecorderManager.Instance.StartRecording(false);
-            }
-            else
-            {
-                RecorderManager.Instance.StopRecording();
-                screenRecorderIcon.color = Color.white;
-            }
-        }
-
-        private void HandleScreenshotButtonClick()
-        {
-            // Debug.Log("HandleScreenshotButtonClick");
-            _ = TakeScreenshot();
         }
 
         public async Task TakeScreenshot(bool uiVisibility = false)
@@ -199,44 +141,104 @@ namespace Astrovisio.XR
             xrScreenshotUIController.SetLabel("DONE");
         }
 
+        private void HandleRecorderButtonClick()
+        {
+            RecorderManager recorderManager = RecorderManager.Instance;
+            if (recorderManager == null)
+            {
+                return;
+            }
+
+            if (recorderManager.IsRecording)
+            {
+                recorderManager.StopRecording();
+            }
+            else
+            {
+                // No file dialog in the headset: the default recording folder.
+                recorderManager.StartRecording(false);
+            }
+            UpdateUI();
+        }
+
         private void HandleAxisButtonClick()
         {
-            // Debug.Log("HandleAxisButtonClick");
-            axisVisibility = SceneManager.Instance.GetAxisGizmoVisibility();
-            axisVisibility = !axisVisibility;
+            bool axisVisibility = !SceneManager.Instance.GetAxisGizmoVisibility();
             SceneManager.Instance.SetAxesGizmoVisibility(axisVisibility);
             UpdateUI();
         }
 
-        // === Utils ===
+        // === Panels ===
+
+        /// <summary>
+        /// Opens <paramref name="prefab"/> docked beside the menu or in a shell in front of
+        /// the user, after <see cref="panelDisplayMode"/>. One of each kind: an open one is
+        /// replaced, wherever it is.
+        /// </summary>
+        private void ShowPanel<TPanel>(TPanel prefab) where TPanel : XRPanelUITK
+        {
+            DestroyPanel(FindAnyObjectByType<TPanel>());
+
+            if (prefab == null)
+            {
+                Debug.LogWarning($"Prefab for {typeof(TPanel).Name} is not assigned.");
+                return;
+            }
+
+            if (panelDisplayMode == PanelDisplayMode.ControllerMenu && controllerPanelDock != null)
+            {
+                // One docked window at a time, like a page of the menu.
+                CloseDockedPanels();
+                Instantiate(prefab, controllerPanelDock, false).Attach(controllerPanelDock, docked: true);
+                return;
+            }
+
+            GameObject shell = XRManager.Instance != null
+                ? XRManager.Instance.InstantiatePanel(panelShell)
+                : Instantiate(panelShell);
+            if (shell == null)
+            {
+                return;
+            }
+
+            Transform anchor = shell.transform.Find("PanelAnchor");
+
+            TPanel panel = Instantiate(prefab, anchor, false);
+            panel.Attach(anchor, docked: false);
+            panel.WindowRoot = shell;
+
+            // Centre the panel's surface, not the handle under it, where the shell was put:
+            // some panels are tall or wide enough to leave the view.
+            shell.transform.position += shell.transform.position - panel.SurfaceCentre;
+        }
+
         public void DestroyAllPanels()
         {
-            XRDataInspectorPanel xrDataInspectorPanel = FindAnyObjectByType<XRDataInspectorPanel>();
-            if (xrDataInspectorPanel != null)
+            foreach (XRPanelUITK panel in FindObjectsByType<XRPanelUITK>(FindObjectsSortMode.None))
             {
-                // Debug.LogWarning("xrDataInspectorPanel");
-                Destroy(xrDataInspectorPanel.GetComponentInParent<Canvas>().transform.parent.gameObject);
+                DestroyPanel(panel);
+            }
+        }
+
+        private static void DestroyPanel(XRPanelUITK panel)
+        {
+            if (panel != null)
+            {
+                Destroy(panel.WindowRoot);
+            }
+        }
+
+        /// <summary>Closes the panel docked beside the menu, if any.</summary>
+        private void CloseDockedPanels()
+        {
+            if (controllerPanelDock == null)
+            {
+                return;
             }
 
-            XRNoisePanel xrNoisePanel = FindAnyObjectByType<XRNoisePanel>();
-            if (xrNoisePanel != null)
+            foreach (Transform docked in controllerPanelDock)
             {
-                // Debug.LogWarning("xrNoisePanel");
-                Destroy(xrNoisePanel.GetComponentInParent<Canvas>().transform.parent.gameObject);
-            }
-
-            XRReelPanel xrReelPanel = FindAnyObjectByType<XRReelPanel>();
-            if (xrReelPanel != null)
-            {
-                // Debug.LogWarning("xrReelPanel");
-                Destroy(xrReelPanel.GetComponentInParent<Canvas>().transform.parent.gameObject);
-            }
-
-            XRSettingsPanel xrSettingsPanel = FindAnyObjectByType<XRSettingsPanel>();
-            if (xrSettingsPanel != null)
-            {
-                // Debug.LogWarning("xrSettingsPanel");
-                Destroy(xrSettingsPanel.GetComponentInParent<Canvas>().transform.parent.gameObject);
+                Destroy(docked.gameObject);
             }
         }
 
@@ -257,9 +259,10 @@ namespace Astrovisio.XR
             xrScreenshotUIController.SetLoaderImage(false, 0f);
         }
 
+        // === Menu ===
         public void TogglePanel()
         {
-            if (visual.activeSelf)
+            if (gameObject.activeSelf)
             {
                 ClosePanel();
             }
@@ -271,73 +274,13 @@ namespace Astrovisio.XR
 
         public void OpenPanel()
         {
-            UpdateUI();
-            visual.SetActive(true);
+            gameObject.SetActive(true);
         }
 
         public void ClosePanel()
         {
-            visual.SetActive(false);
-        }
-
-        private void AddHover(Button button, Action onEnter, Action onExit)
-        {
-            var trigger = button.GetComponent<EventTrigger>();
-            if (trigger == null) trigger = button.gameObject.AddComponent<EventTrigger>();
-
-            // PointerEnter
-            var enterEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
-            enterEntry.callback.AddListener(_ => onEnter());
-            trigger.triggers.Add(enterEntry);
-
-            // PointerExit
-            var exitEntry = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
-            exitEntry.callback.AddListener(_ => onExit());
-            trigger.triggers.Add(exitEntry);
-        }
-
-        private void OnHoverEnter(string info)
-        {
-            infoTMP.text = info;
-        }
-
-        private void OnHoverExit()
-        {
-            infoTMP.text = "";
-        }
-
-        private void OpenOrReplacePanel<TPanel>(GameObject prefab) where TPanel : Component
-        {
-            TPanel existing = FindAnyObjectByType<TPanel>();
-            if (existing != null)
-            {
-                Canvas topCanvas = existing.GetComponentInParent<Canvas>();
-
-                if (topCanvas != null)
-                {
-                    if (existing is XRDataInspectorPanel)
-                    {
-                        (existing as XRDataInspectorPanel).ShowSelectionGizmo(false);
-                    }
-                    Destroy(topCanvas.transform.parent.gameObject);
-                }
-            }
-
-            if (prefab == null)
-            {
-                Debug.LogWarning($"Prefab for {typeof(TPanel).Name} is not assigned.");
-                return;
-            }
-
-            if (XRManager.Instance != null)
-            {
-                XRManager.Instance.InstantiatePanel(prefab);
-            }
-            else
-            {
-                Debug.LogWarning("XRManager.Instance is null. Falling back to plain Instantiate.");
-                Instantiate(prefab);
-            }
+            CloseDockedPanels();
+            gameObject.SetActive(false);
         }
 
     }

@@ -155,7 +155,6 @@ namespace Astrovisio
 
         private IEnumerator StartDebugXR()
         {
-            // Debug.Log("[VRManager] Initializing XR...");
             yield return XRGeneralSettings.Instance.Manager.InitializeLoader();
 
             if (XRGeneralSettings.Instance.Manager.activeLoader == null)
@@ -195,15 +194,6 @@ namespace Astrovisio
                 worldCanvasGO.SetActive(true);
                 uiManager.SwitchEventSystemToVR();
 
-                if (RenderManager.Instance.isInspectorModeActive)
-                {
-                    RenderManager.Instance.SetDataInspector(false, true);
-                }
-                else
-                {
-                    RenderManager.Instance.SetDataInspector(false, false);
-                }
-
                 Debug.Log("[XRManager] XR successfully initialized.");
                 OnVRStart?.Invoke();
 
@@ -236,7 +226,6 @@ namespace Astrovisio
             worldCanvasGO.SetActive(false);
             uiManager.SwitchEventSystemToDesktop();
             InitDesktopSettings();
-            RenderManager.Instance.SetDataInspector(false, false);
             uiManager.SetDataInspectorVisibility(false);
 
             RemoveXRUserInterface();
@@ -283,7 +272,6 @@ namespace Astrovisio
             KDTreeComponent kdTreeComponent = FindAnyObjectByType<KDTreeComponent>();
             CameraTarget cameraTarget = FindAnyObjectByType<CameraTarget>();
 
-
             if (kdTreeComponent != null)
             {
                 // kdTreeComponent.controllerTransform = cameraTarget.gameObject.transform;
@@ -291,12 +279,12 @@ namespace Astrovisio
             }
         }
 
-        public void InstantiatePanel(GameObject panelGO)
+        public GameObject InstantiatePanel(GameObject panelGO)
         {
             if (panelGO == null)
             {
                 Debug.LogWarning("[XRManager] InstantiatePanel: panelGO is null.");
-                return;
+                return null;
             }
 
             // Target distance from the user's view
@@ -307,16 +295,25 @@ namespace Astrovisio
             if (viewTf == null)
             {
                 Debug.LogWarning("[XRManager] InstantiatePanel: could not determine user view transform.");
-                return;
+                return null;
             }
 
             // Compute position and rotation in front of the user
             Vector3 spawnPos = viewTf.position + viewTf.forward * targetDistance;
-            Quaternion spawnRot = Quaternion.LookRotation(viewTf.forward, Vector3.up);
+            // Upright, turned only about the vertical: the head's pitch (looking down at the
+            // controller menu) would tilt the panel. Looking straight down, the head's up
+            // gives the heading.
+            Vector3 heading = Vector3.ProjectOnPlane(viewTf.forward, Vector3.up);
+            if (heading.sqrMagnitude < 1e-4f)
+            {
+                heading = Vector3.ProjectOnPlane(viewTf.up, Vector3.up);
+            }
+            Quaternion spawnRot = Quaternion.LookRotation(heading, Vector3.up);
 
             // Instantiate panel
             GameObject instance = Instantiate(panelGO);
             instance.transform.SetPositionAndRotation(spawnPos, spawnRot);
+            return instance;
         }
 
         private Transform GetUserViewTransform()

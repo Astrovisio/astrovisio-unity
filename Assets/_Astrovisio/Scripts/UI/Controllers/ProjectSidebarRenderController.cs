@@ -111,7 +111,10 @@ namespace Astrovisio
                 RenderManager.Instance.RenderReelPrev(Project.Id);
                 UpdateCurrentFile();
                 UpdateSidebar();
-                SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                if (currentFile != null)
+                {
+                    SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                }
             };
 
             // NEXT
@@ -120,7 +123,10 @@ namespace Astrovisio
                 RenderManager.Instance.RenderReelNext(Project.Id);
                 UpdateCurrentFile();
                 UpdateSidebar();
-                SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                if (currentFile != null)
+                {
+                    SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+                }
             };
 
 
@@ -147,7 +153,6 @@ namespace Astrovisio
 
         private async Task OnApplySetting(Setting setting)
         {
-            Debug.Log("Apply clicked");
 
             SettingsManager.Instance.AddSetting(Project.Id, currentFile.Id, setting);
             await SettingsManager.Instance.UpdateSettings(Project.Id, currentFile.Id);
@@ -160,7 +165,6 @@ namespace Astrovisio
 
         private void OnCancelSetting()
         {
-            Debug.Log("Cancel clicked");
 
             if (settingsPanelController.GetSettingMode() == SettingsPanelController.SettingMode.Axis)
             {
@@ -180,61 +184,56 @@ namespace Astrovisio
 
         public void Render()
         {
-            // Debug.Log($"[Sidebar] Render clicked for Project id={Project?.Id}, name='{Project?.Name}'");
 
             if (Project?.Files == null)
             {
                 Debug.LogWarning("[Sidebar] Project.Files is null");
                 return;
             }
-            // Debug.Log($"[Sidebar] Files count = {Project.Files.Count}");
-
-            // // Check for data container (debug)
-            // foreach (File f in Project.Files.OrderBy(f => f.Order))
-            // {
-            // bool hasDC = RenderManager.Instance.TryGetDataContainer(Project, f, out var _);
-            // Debug.Log($"[Sidebar] File id={f.Id}, name='{f.Name}', processed={f.Processed}, order={f.Order}, processedPath='{f.ProcessedPath}', hasDataContainer={hasDC}");
-            // }
-
-            File fileToRender = Project.Files.FirstOrDefault(f => f.Processed);
-
-            if (fileToRender == null)
+            // Rendering goes by the reel, which only holds the datasets already loaded. A file
+            // marked processed whose dataset is missing (download failed or still running)
+            // has nothing to show.
+            RenderManager.Instance.RenderReelCurrent(Project.Id);
+            UpdateCurrentFile();
+            if (currentFile == null)
             {
-                fileToRender = Project.Files.FirstOrDefault(f => RenderManager.Instance.TryGetDataContainer(Project, f, out var _));
-                if (fileToRender != null)
-                {
-                    Debug.Log($"[Sidebar] No file with Processed=true found, but a DataContainer for '{fileToRender.Name}' was found. Using it as fallback.");
-                }
+                Debug.LogWarning($"[Sidebar] No dataset loaded for Project id={Project.Id}, name='{Project.Name}'.");
+                return;
             }
 
-            if (fileToRender != null)
-            {
-                // Debug.LogError($"[Sidebar] Rendering file id={fileToRender.Id}, name='{fileToRender.Name}'");
-                RenderManager.Instance.RenderReelCurrent(Project.Id);
-                UpdateCurrentFile();
-                UpdateSidebar();
-                SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
-            }
-            else
-            {
-                Debug.LogWarning($"[Sidebar] No processed file found and no DataContainer registered for Project id={Project.Id}, name='{Project.Name}'. See log above.");
-            }
+            UpdateSidebar();
+            SettingsManager.Instance.SetSettings(Project.Id, currentFile.Id);
+        }
 
-            // UpdateSidebar();
+        /// <summary>
+        /// Shows the reel's current file without rendering it again: the XR settings panel
+        /// opens on what is already on screen and follows the reel from there.
+        /// </summary>
+        public void Refresh()
+        {
+            UpdateCurrentFile();
+            UpdateSidebar();
+            CloseSettingsPanel();
         }
 
         private void UpdateCurrentFile()
         {
-            // Debug.LogWarning("Updating current file...");
             int? fileId = RenderManager.Instance.GetReelCurrentFileId(Project.Id);
             if (fileId == null)
             {
+                // Nothing loaded: do not keep a file from an earlier reel.
+                currentFile = null;
+                settings = null;
                 return;
             }
             currentFile = Project.Files?.FirstOrDefault(f => f.Id == fileId.Value);
+            if (currentFile == null)
+            {
+                // The reel still points to a file the project no longer has.
+                settings = null;
+                return;
+            }
             SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out settings);
-            // Debug.Log(settings);
-            // Debug.LogError($"Updated current file: {currentFile != null}.");
         }
 
         public void UpdateSidebar()
@@ -271,7 +270,8 @@ namespace Astrovisio
 
         private void UpdateMappingIcons()
         {
-            if (!SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out var settings) ||
+            if (currentFile == null ||
+                !SettingsManager.Instance.TryGetSettings(Project.Id, currentFile.Id, out var settings) ||
                 settings?.Variables == null ||
                 settings.Variables.Count == 0 ||
                 paramScrollView == null)
@@ -351,8 +351,6 @@ namespace Astrovisio
                     continue;
                 }
 
-                // Debug.LogWarning($"B {variable.Name} - {variable.XAxis} {variable.YAxis} {variable.ZAxis}");
-
                 VisualElement axisVisualElement = null;
                 Axis axis;
                 if (variable.XAxis)
@@ -377,14 +375,12 @@ namespace Astrovisio
 
                 if (axisVisualElement != null)
                 {
-                    // Debug.Log("Axis " + variable.Name);
 
                     // Unregister
                     Button axisButton;
                     if (variable.XAxis)
                     {
                         axisButton = xButton;
-                        // Debug.Log(xButton);
                         xButton.RemoveFromClassList("active");
                         if (xParamClickHandler != null)
                         {
@@ -411,14 +407,13 @@ namespace Astrovisio
                     }
                     else
                     {
-                        Debug.LogError("???");
+                        Debug.LogWarning($"[ProjectSidebarRender] Variable {variable.Name} is flagged as an axis but not as X, Y or Z.");
                         return;
                     }
 
                     // Define click handler
                     EventCallback<ClickEvent> clickHandler = evt =>
                     {
-                        Debug.Log("Clicked: " + variable.Name);
 
                         if (axisButton.ClassListContains("active"))
                         {
@@ -432,7 +427,6 @@ namespace Astrovisio
                             settingsPanel.AddToClassList("active");
 
                             Setting setting = SettingsManager.Instance.GetSetting(Project.Id, currentFile.Id, variable.Name);
-                            Debug.LogWarning($"Name: {setting.Name} - Mapping: {setting.Mapping} - ThrMin: {setting.ThrMin} - ThrMax: {setting.ThrMax}");
                             settingsPanelController.InitAxisSettingsPanel(currentFile, axis, setting);
                         }
                     };
@@ -492,7 +486,6 @@ namespace Astrovisio
                 paramButton.RemoveFromClassList("active");
                 paramButton.clicked += () =>
                 {
-                    Debug.Log("Clicked: " + variable.Name);
 
                     if (paramButton.ClassListContains("active"))
                     {
@@ -505,9 +498,7 @@ namespace Astrovisio
                         paramButton.AddToClassList("active");
                         settingsPanel.AddToClassList("active");
 
-
                         Setting setting = SettingsManager.Instance.GetSetting(Project.Id, currentFile.Id, variable.Name);
-                        Debug.LogWarning($"Name: {setting.Name} - Mapping: {setting.Mapping} - ThrMin: {setting.ThrMin} - ThrMax: {setting.ThrMax}");
                         settingsPanelController.InitParamSettingsPanel(currentFile, setting);
 
                         // UpdateRenderManager();
